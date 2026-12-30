@@ -1,16 +1,18 @@
 /**
- * ui_chrome.js: everything around the sheet. Page sidebar, block palette, mode
- * toggle, toolbar, theme and paper pickers, import/export flow, dialogs and toasts.
+ * ui_chrome.js: everything around the sheet. Page sidebar, block palette, sticker
+ * library, mode toggle, toolbar, theme and paper pickers, import/export flow, dialogs and toasts.
  * The template picker joins in Phase 4.
  */
 import {
   UNTITLED, on, getDoc, getPage, getActivePage, getActivePageId, undo, redo,
   openPage, addPage, renamePage, duplicatePage, movePage, deletePage,
-  setPaperStyle, setTheme, setJournalTitle, replaceJournal, getMode, setMode,
+  setPaperStyle, setTheme, setJournalTitle, replaceJournal, getMode, setMode, deleteAsset,
 } from './state.js';
 import { exportJournal, readJournalFile } from './storage.js';
 import { BLOCKS } from './block_registry.js';
 import { addBlock, startPaletteDrag } from './page_engine.js';
+import { placeSticker, startLibraryDrag, dropPoint } from './sticker_layer.js';
+import { ACCEPTED_TYPES, BUILT_IN_STICKERS, isBuiltIn, usedAssetIds, assetIdFor, fileToAsset } from './sticker_assets.js';
 import { el, icon, placePopover, trackDrag } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,12 +25,15 @@ export function mountChrome() {
   mountPageMenu();
   mountModes();
   mountPalette();
+  mountStickerLibrary();
   mountDrawer();
   mountImport();
 
   on('change', renderChrome);
-  on('change', ({ reason }) => {
-    if (reason === 'delete-block') showToast('Deleted the block', { actionLabel: 'Undo', onAction: undoThisStep() });
+  on('change', ({ reason, info }) => {
+    if (reason !== 'delete-block') return;
+    const what = info.stickers ? `the block and ${count(info.stickers, 'sticker')} on it` : 'the block';
+    showToast(`Deleted ${what}`, { actionLabel: 'Undo', onAction: undoThisStep() });
   });
   on('active', renderChrome);
   on('history', renderHistory);
@@ -149,6 +154,8 @@ function mountActions() {
     export: runExport,
     import: () => $('import-file').click(),
     'show-blocks': showBlocks,
+    'open-tools': () => setDrawer(true),
+    'upload-stickers': () => $('sticker-files').click(),
   };
   document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
@@ -396,13 +403,21 @@ function shiftPage(id, step) {
 
 /* ---------- Modes and block palette ---------- */
 
+const PANELS = ['pages', 'blocks', 'stickers'];
+
+/** The sidebar panel that goes with each mode, and the button that opens it on narrow screens. */
+const MODE_TOOLS = {
+  write: null,
+  layout: { panel: 'blocks', addLabel: 'Add block' },
+  sticker: { panel: 'stickers', addLabel: 'Add sticker' },
+};
+
 function mountModes() {
   $('mode-toggle').addEventListener('change', (event) => setMode(event.target.value));
-  $('tab-pages').addEventListener('click', () => showPanel('pages'));
-  $('tab-blocks').addEventListener('click', () => showPanel('blocks'));
+  for (const panel of PANELS) $(`tab-${panel}`).addEventListener('click', () => showPanel(panel));
   $('sidebar').querySelector('.sidebar-tabs').addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const other = event.target.id === 'tab-pages' ? 'blocks' : 'pages';
+    const other = event.target.id === 'tab-pages' ? MODE_TOOLS[getMode()].panel : 'pages';
     showPanel(other);
     $(`tab-${other}`).focus();
   });
@@ -410,16 +425,20 @@ function mountModes() {
   renderMode();
 }
 
-/** The palette only makes sense while the layout can change, so it follows the mode. */
+/** Each mode brings its own tools into the sidebar. */
 function renderMode() {
   const mode = getMode();
+  const tools = MODE_TOOLS[mode];
   checkRadio('mode-toggle', mode);
-  $('sidebar').querySelector('.sidebar-tabs').hidden = mode !== 'layout';
-  showPanel(mode === 'layout' ? 'blocks' : 'pages');
+  $('sidebar').querySelector('.sidebar-tabs').hidden = !tools;
+  for (const panel of ['blocks', 'stickers']) $(`tab-${panel}`).hidden = tools?.panel !== panel;
+  $('narrow-add').hidden = !tools;
+  $('narrow-add').querySelector('span').textContent = tools?.addLabel ?? '';
+  showPanel(tools?.panel ?? 'pages');
 }
 
 function showPanel(name) {
-  for (const panel of ['pages', 'blocks']) {
+  for (const panel of PANELS) {
     $(`panel-${panel}`).hidden = panel !== name;
     $(`tab-${panel}`).setAttribute('aria-selected', String(panel === name));
     $(`tab-${panel}`).tabIndex = panel === name ? 0 : -1;
@@ -452,6 +471,105 @@ function mountPalette() {
     if (!item || event.button !== 0 || event.pointerType === 'touch' || narrowScreen.matches) return;
     startPaletteDrag(event, item.dataset.type);
   });
+}
+
+/* ---------- Sticker library ---------- */
+
+let libraryAssets = null; // what the library was last drawn from
+let libraryUsed = '';
+
+function mountStickerLibrary() {
+  const library = $('sticker-library');
+  const findImage = (id) => getDoc().assets[id] ?? BUILT_IN_STICKERS.find((sticker) => sticker.id === id)?.asset;
+
+  library.addEventListener('click', (event) => {
+    const remove = event.target.closest('.library-remove');
+    if (remove) {
+      deleteAsset(remove.dataset.asset);
+      return;
+    }
+    const item = event.target.closest('.library-item');
+    if (!item || !needPage()) return;
+    placeSticker(item.dataset.asset, findImage(item.dataset.asset));
+    closeDrawer();
+  });
+  library.addEventListener('pointerdown', (event) => {
+    const item = event.target.closest('.library-item');
+    if (!item || event.button !== 0 || event.pointerType === 'touch' || narrowScreen.matches || !getActivePage()) return;
+    startLibraryDrag(event, item.dataset.asset, findImage(item.dataset.asset));
+  });
+
+  const input = $('sticker-files');
+  input.accept = ACCEPTED_TYPES;
+  input.addEventListener('change', () => {
+    const files = [...input.files];
+    input.value = '';
+    addImageFiles(files);
+  });
+
+  // Without this, dropping a file would make the browser leave the journal to show it.
+  const hasFiles = (event) => event.dataTransfer?.types.includes('Files');
+  window.addEventListener('dragover', (event) => { if (hasFiles(event)) event.preventDefault(); });
+  window.addEventListener('drop', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    addImageFiles([...event.dataTransfer.files], dropPoint(event));
+  });
+
+  on('change', renderLibrary);
+  renderLibrary();
+}
+
+/** Stickers need a page to go on. */
+function needPage() {
+  if (getActivePage()) return true;
+  showToast('Add a page first, then place stickers on it.');
+  return false;
+}
+
+async function addImageFiles(files, point = null) {
+  if (!files.length || !needPage()) return;
+  const failed = [];
+  let placed = 0;
+  for (const file of files) {
+    try {
+      const asset = await fileToAsset(file);
+      const at = point && { x: point.x + placed * 24, y: point.y + placed * 24 };
+      placeSticker(assetIdFor(getDoc().assets, asset), asset, at);
+      placed += 1;
+    } catch (error) {
+      console.info(`Could not read ${file.name}:`, error);
+      failed.push(file.name);
+    }
+  }
+  if (placed) closeDrawer();
+  if (failed.length) showToast(`Could not add ${failed.join(', ')}. Use a PNG, JPG, WebP or SVG image.`);
+}
+
+function renderLibrary() {
+  const doc = getDoc();
+  const used = usedAssetIds(doc);
+  const usedKey = [...used].sort().join();
+  if (doc.assets === libraryAssets && usedKey === libraryUsed) return;
+  libraryAssets = doc.assets;
+  libraryUsed = usedKey;
+
+  const item = (id, { name, dataUrl }, removable = false) => el('div', { class: 'library-cell' },
+    el('button', { type: 'button', class: 'library-item', 'data-asset': id, title: name, 'aria-label': `Add ${name}` },
+      el('img', { src: dataUrl, alt: '', draggable: 'false', loading: 'lazy' })),
+    removable && el('button', {
+      type: 'button', class: 'library-remove', 'data-asset': id, title: 'Remove from library', 'aria-label': `Remove ${name} from library`,
+    }, icon('close')));
+
+  const uploads = Object.entries(doc.assets).filter(([id]) => !isBuiltIn(id));
+  $('sticker-library').replaceChildren(...[
+    uploads.length > 0 && el('h3', {}, 'My images'),
+    uploads.length > 0 && el('div', { class: 'library-grid' },
+      uploads.map(([id, asset]) => item(id, { name: 'image', ...asset }, !used.has(id)))),
+    uploads.some(([id]) => !used.has(id)) && el('p', { class: 'library-note' }, 'Images not used on any page are left out when you export.'),
+    el('h3', {}, 'Starter stickers'),
+    el('div', { class: 'library-grid' }, BUILT_IN_STICKERS.map(({ id, asset }) => item(id, asset))),
+  ].filter(Boolean));
 }
 
 /* ---------- Sidebar drawer (narrow screens) ---------- */

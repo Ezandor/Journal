@@ -72,13 +72,13 @@ const EDGE_SPEED = 9;
 /**
  * Follow a pointer from pointerdown to release.
  *   onStart()           the pointer moved far enough to count as a drag
- *   onFrame({ x, y })   at most once per frame, and once more before onEnd
+ *   onFrame({ x, y, shift })  once per frame, and once more before onEnd
  *   onEnd(dropped)      false if cancelled by Escape or by the browser
  *   scroller            scrolls by itself while the pointer is near its edge
  */
 export function trackDrag(startEvent, { scroller, onStart, onFrame, onEnd }) {
   const { pointerId, clientX, clientY } = startEvent;
-  const point = { x: clientX, y: clientY };
+  const point = { x: clientX, y: clientY, shift: startEvent.shiftKey };
   const controller = new AbortController();
   const options = { signal: controller.signal };
   let dragging = false;
@@ -110,6 +110,7 @@ export function trackDrag(startEvent, { scroller, onStart, onFrame, onEnd }) {
     if (event.pointerId !== pointerId) return;
     point.x = event.clientX;
     point.y = event.clientY;
+    point.shift = event.shiftKey;
     if (dragging || Math.hypot(point.x - clientX, point.y - clientY) < DRAG_THRESHOLD) return;
     dragging = true;
     window.getSelection()?.removeAllRanges();
@@ -119,7 +120,9 @@ export function trackDrag(startEvent, { scroller, onStart, onFrame, onEnd }) {
   }, options);
   window.addEventListener('pointerup', (event) => { if (event.pointerId === pointerId) finish(true); }, options);
   window.addEventListener('pointercancel', (event) => { if (event.pointerId === pointerId) finish(false); }, options);
+  window.addEventListener('keyup', (event) => { point.shift = event.shiftKey; }, options);
   window.addEventListener('keydown', (event) => {
+    point.shift = event.shiftKey;
     if (event.key !== 'Escape' || !dragging) return;
     event.stopPropagation();
     finish(false);

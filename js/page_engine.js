@@ -7,16 +7,17 @@
  *
  * Blocks sit on a 12-column grid. Rendering is keyed: a block's element is
  * rebuilt only when the block itself changed, so typing in one never disturbs
- * another. Phase 3 fills the sticker layer.
+ * another. sticker_layer.js puts stickers on top.
  */
 import {
   UNTITLED, COL_SPANS, on, getMode, getPage, getActivePage, getActivePageId, renamePage,
-  updateBlock, insertBlock, moveBlock, duplicateBlock, deleteBlock,
+  updateBlock, patchPage, insertBlock, moveBlock, duplicateBlock, deleteBlock,
 } from './state.js';
 import { getBlockType, createBlock, renderBlockSettings, setPath } from './block_registry.js';
 import { el, icon, keepFocus, findField, placePopover, trackDrag } from './dom.js';
 
 export const PAGE_WIDTH = 816;
+const PAGE_MARGIN = 48; // these two match .block-layer in blocks.css
 const GRID_GAP = 20;
 
 let desk;
@@ -28,6 +29,9 @@ let scale = 1;
 
 /** Screen pixels per logical page pixel. Pointer deltas must be divided by this. */
 export const getPageScale = () => scale;
+
+/** The element of a block on the open page. */
+export const getBlockElement = (id) => drawn.get(id)?.element ?? null;
 
 export function mountPageEngine() {
   desk = document.getElementById('desk');
@@ -60,6 +64,7 @@ function fitSheet() {
   sheet.style.transform = scale === 1 ? '' : `scale(${scale})`;
   // Keep ruled lines one screen pixel thick, or they vanish on phones.
   sheet.style.setProperty('--rule-weight', `${1 / scale}px`);
+  sheet.style.setProperty('--unscale', 1 / scale); // for handles that keep their screen size
   frame.style.width = `${PAGE_WIDTH * scale}px`;
   frame.style.height = `${sheet.offsetHeight * scale}px`;
 }
@@ -114,8 +119,8 @@ function renderBlock(block, page, mode) {
   const type = getBlockType(block.type);
   const isLayout = mode === 'layout';
   const body = el('div', { class: 'block-body' }, renderBody(type, block, page));
-  // Inert content can't be focused or clicked, so in Layout Mode the whole block is a drag surface.
-  body.inert = isLayout;
+  // Inert content can't be focused or clicked, so outside Write Mode no field can get in the way of a drag.
+  body.inert = mode !== 'write';
 
   return el('section', {
     class: 'block',
@@ -189,11 +194,26 @@ function renderBlockBar(block, type) {
         COL_SPANS.map((span) => el('button', {
           type: 'button', 'data-f': `bar.span.${span}`, 'aria-pressed': String(block.colSpan === span),
           'aria-label': SPAN_LABELS[span][1], title: SPAN_LABELS[span][1],
-          onclick: () => { if (block.colSpan !== span) updateBlock(pageId, block.id, (draft) => { draft.colSpan = span; }); },
+          onclick: () => setBlockSpan(pageId, block, span),
         }, SPAN_LABELS[span][0]))),
       type && tool('settings', 'Settings', (event) => openSettings(block.id, event.currentTarget), 'bar.settings'),
       tool('copy', 'Duplicate', () => duplicateBlock(pageId, block.id), 'bar.copy'),
       tool('trash', 'Delete', () => deleteBlock(pageId, block.id), 'bar.delete')));
+}
+
+const blockWidth = (span) => ((PAGE_WIDTH - 2 * PAGE_MARGIN + GRID_GAP) / 12) * span - GRID_GAP;
+
+/** Change a block's width, keeping each attached sticker at the same relative place across it. */
+function setBlockSpan(pageId, block, span) {
+  if (block.colSpan === span) return;
+  const ratio = blockWidth(span) / blockWidth(block.colSpan);
+  const page = getPage(pageId);
+  patchPage(pageId, {
+    blocks: page.blocks.map((b) => (b.id === block.id ? { ...b, colSpan: span } : b)),
+    stickers: page.stickers.map((s) => (s.blockId === block.id
+      ? { ...s, x: Math.round(((s.x + s.width / 2) * ratio - s.width / 2) * 10) / 10 }
+      : s)),
+  }, { reason: 'block' });
 }
 
 function openSettings(blockId, anchor) {

@@ -350,6 +350,49 @@ button { cursor: pointer; }
 
 .palette-hint { color: var(--muted); font-size: var(--text-xs); line-height: 1.35; }
 
+.sidebar-upload { margin: 0 14px 10px; }
+
+.sticker-library { flex: 1; min-height: 0; padding: 0 14px 14px; overflow-y: auto; }
+
+.sticker-library h3 { margin: 6px 0; font-size: var(--text-sm); }
+
+.library-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+
+.library-cell { position: relative; }
+
+.library-item {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.library-item:hover { border-color: var(--accent); }
+
+.library-item img { max-width: 100%; max-height: 60px; object-fit: contain; pointer-events: none; }
+
+.library-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--chrome);
+}
+
+.library-remove .icon { width: 12px; height: 12px; }
+
+.library-note { margin: -4px 0 12px; color: var(--muted); font-size: var(--text-xs); }
+
 /* ---------- Swatch pickers (native radios) ---------- */
 
 .picker {
@@ -453,7 +496,7 @@ button { cursor: pointer; }
 
 .save-status[data-status="error"], .save-status[data-status="unavailable"] { color: var(--danger); font-weight: 600; }
 
-.only-narrow { display: none; }
+.only-narrow, .narrow-add { display: none; }
 
 /* ---------- Desk and sheet ---------- */
 
@@ -462,9 +505,11 @@ button { cursor: pointer; }
   flex: 1;
   min-height: 0;
   padding: 32px;
-  overflow: auto;
+  overflow: hidden auto; /* the sheet always fits; only stickers hang over its sides */
   scrollbar-gutter: stable;
 }
+
+.desk:focus { outline: none; }
 
 /* page_engine.js sizes the frame to the scaled sheet, so scrolling stays true. */
 .sheet-frame { margin: 0 auto; }
@@ -476,7 +521,12 @@ button { cursor: pointer; }
   border-radius: 3px;
   box-shadow: 0 1px 2px rgb(var(--shadow) / 0.25), 0 10px 32px rgb(var(--shadow) / 0.2);
   transform-origin: 0 0;
+  isolation: isolate;
+  overflow: clip;
 }
+
+/* Lets handles and stickers reach past the edge while they are being placed. */
+[data-mode="sticker"] .sheet { overflow: visible; }
 
 .sticker-layer { position: absolute; inset: 0; pointer-events: none; }
 
@@ -494,6 +544,8 @@ button { cursor: pointer; }
 }
 
 .page-hint p { margin: 0; font: 1.125rem/1.4 var(--font-page); }
+
+[data-mode="sticker"] .page-hint { display: none; }
 
 .page-hint .btn { color: var(--ink); pointer-events: auto; }
 
@@ -570,6 +622,7 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 14px;
+  width: max-content;
   max-width: calc(100vw - 32px);
   padding: 10px 12px 10px 16px;
   border-radius: var(--radius);
@@ -652,6 +705,19 @@ button { cursor: pointer; }
   }
 
   .desk { padding: 14px; }
+
+  .toast { bottom: 72px; }
+
+  .narrow-add {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 5;
+    display: inline-flex;
+    min-height: 44px;
+    border-radius: 22px;
+    box-shadow: 0 6px 18px rgb(var(--shadow) / 0.35);
+  }
 }
 
 @media (max-width: 1080px) {
@@ -669,6 +735,8 @@ button { cursor: pointer; }
   .toolbar .picker { order: 2; margin-left: 8px; }
 
   .toolbar .mode-toggle { margin-left: auto; }
+
+  .mode-toggle span { padding-inline: 9px; }
 
   .save-status { min-width: 0; }
 

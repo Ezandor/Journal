@@ -10,6 +10,7 @@
  * Binding a local file through the File System Access API arrives with the
  * Ctrl+S shortcut in Phase 5.
  */
+import { withoutUnusedAssets } from './sticker_assets.js';
 import {
   SCHEMA_VERSION, THEMES, PAPER_STYLES, COL_SPANS,
   clone, newId, on, getDoc, getActivePageId, initStore,
@@ -243,7 +244,7 @@ export function validateJournal(input) {
     };
   };
 
-  const checkSticker = (sticker, where) => {
+  const checkSticker = (sticker, where, blockIds) => {
     if (!isObject(sticker) || typeof sticker.assetId !== 'string') {
       errors.push(`${where} has no image.`);
       return sticker;
@@ -252,8 +253,10 @@ export function validateJournal(input) {
       errors.push(`${where} has no position.`);
     }
     if (!(sticker.width > 0) || !(sticker.height > 0)) errors.push(`${where} has no size.`);
+    const { blockId, ...rest } = sticker;
     return {
-      ...sticker,
+      ...rest,
+      ...(blockIds.has(blockId) && { blockId: blockIds.get(blockId) }),
       id: uniqueId(sticker.id, 'stk'),
       rotation: number(sticker.rotation, 0),
       zIndex: number(sticker.zIndex, 1),
@@ -267,14 +270,18 @@ export function validateJournal(input) {
       errors.push(`${where} is not a page.`);
       return page;
     }
+    const id = uniqueId(page.id, 'pg');
+    const blocks = list(page.blocks, `${where}: blocks`).map((b, i) => checkBlock(b, `${where}, block ${i + 1}`));
+    // Stickers name the block they sit on, so follow any id that had to change.
+    const blockIds = new Map(blocks.map((block, i) => [page.blocks[i]?.id, block?.id]));
     return {
       ...page,
-      id: uniqueId(page.id, 'pg'),
+      id,
       title: text(page.title, ''),
       category: text(page.category, 'Notes'),
       paperStyle: oneOf(page.paperStyle, PAPER_STYLES, 'blank'),
-      blocks: list(page.blocks, `${where}: blocks`).map((b, i) => checkBlock(b, `${where}, block ${i + 1}`)),
-      stickers: list(page.stickers, `${where}: stickers`).map((s, i) => checkSticker(s, `${where}, sticker ${i + 1}`)),
+      blocks,
+      stickers: list(page.stickers, `${where}: stickers`).map((s, i) => checkSticker(s, `${where}, sticker ${i + 1}`, blockIds)),
     };
   };
 
@@ -330,7 +337,7 @@ export function downloadJson(content, fileName) {
 
 export function exportJournal() {
   const fileName = exportFileName();
-  downloadJson(serializeJournal(getDoc()), fileName);
+  downloadJson(serializeJournal(withoutUnusedAssets(getDoc())), fileName);
   return fileName;
 }
 

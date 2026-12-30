@@ -27,6 +27,9 @@
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="1.5" fill="currentColor"/><path d="M18 9h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-1"/></symbol>
+    <symbol id="i-backward" viewBox="0 0 24 24"><path fill="currentColor" d="M5.5 4h8A1.5 1.5 0 0 1 15 5.5V6H8a2 2 0 0 0-2 2v7h-.5A1.5 1.5 0 0 1 4 13.5v-8A1.5 1.5 0 0 1 5.5 4z"/><rect x="9" y="9" width="11" height="11" rx="1.5"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 3"/><path d="M9 7v10H3z" fill="currentColor"/><path d="M15 7v10h6z"/></symbol>
     <!-- Block palette -->
     <symbol id="i-b-header" viewBox="0 0 24 24"><path stroke-width="2.6" d="M4 7h11"/><path d="M4 13h16"/><circle cx="6" cy="18" r="1.5"/><circle cx="12" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></symbol>
     <symbol id="i-b-text" viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h16M4 21h9"/></symbol>
@@ -55,6 +58,7 @@
       <div class="sidebar-tabs" role="tablist" aria-label="Sidebar">
         <button type="button" role="tab" id="tab-pages" aria-controls="panel-pages" aria-selected="true">Pages</button>
         <button type="button" role="tab" id="tab-blocks" aria-controls="panel-blocks" aria-selected="false">Blocks</button>
+        <button type="button" role="tab" id="tab-stickers" aria-controls="panel-stickers" aria-selected="false">Stickers</button>
       </div>
       <div class="sidebar-panel" id="panel-pages" role="tabpanel" aria-labelledby="tab-pages">
         <ul class="page-list" id="page-list" aria-label="Pages"></ul>
@@ -65,6 +69,14 @@
       <div class="sidebar-panel" id="panel-blocks" role="tabpanel" aria-labelledby="tab-blocks" hidden>
         <p class="palette-help">Click to add, or drag onto the page.</p>
         <div class="palette" id="palette"></div>
+      </div>
+      <div class="sidebar-panel" id="panel-stickers" role="tabpanel" aria-labelledby="tab-stickers" hidden>
+        <button class="btn btn-primary sidebar-upload" type="button" data-action="upload-stickers">
+          <svg class="icon" aria-hidden="true"><use href="#i-import"/></svg>Upload images
+        </button>
+        <input type="file" id="sticker-files" multiple hidden>
+        <p class="palette-help">Click to add, or drag onto the page.</p>
+        <div class="sticker-library" id="sticker-library"></div>
       </div>
       <div class="sidebar-foot">
         <fieldset class="picker" id="theme-picker">
@@ -105,6 +117,7 @@
           <legend class="sr-only">Mode</legend>
           <label title="Fill in the page"><input type="radio" name="mode" value="write" checked><span>Write</span></label>
           <label title="Add, move and resize blocks"><input type="radio" name="mode" value="layout"><span>Layout</span></label>
+          <label title="Decorate with stickers"><input type="radio" name="mode" value="sticker"><span>Stickers</span></label>
         </fieldset>
         <fieldset class="picker" id="paper-picker">
           <legend class="sr-only">Paper</legend>
@@ -116,7 +129,7 @@
         </fieldset>
       </header>
 
-      <main class="desk" id="desk">
+      <main class="desk" id="desk" tabindex="-1">
         <div class="sheet-frame" id="sheet-frame">
           <article class="sheet" id="sheet">
             <div class="block-layer" id="block-layer"></div>
@@ -137,6 +150,9 @@
           </button>
         </div>
       </main>
+      <button class="btn btn-primary narrow-add" type="button" id="narrow-add" data-action="open-tools" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span></span>
+      </button>
     </div>
   </div>
 
@@ -149,6 +165,15 @@
   </div>
 
   <div class="menu block-settings" id="block-settings" popover role="dialog" aria-label="Block settings"></div>
+
+  <div class="sticker-bar" id="sticker-bar" role="toolbar" aria-label="Sticker" hidden>
+    <button class="icon-btn" type="button" data-sticker-action="forward" aria-label="Bring forward" title="Bring forward"><svg class="icon" aria-hidden="true"><use href="#i-forward"/></svg></button>
+    <button class="icon-btn" type="button" data-sticker-action="backward" aria-label="Send backward" title="Send backward"><svg class="icon" aria-hidden="true"><use href="#i-backward"/></svg></button>
+    <button class="icon-btn" type="button" data-sticker-action="flip" aria-label="Flip" title="Flip"><svg class="icon" aria-hidden="true"><use href="#i-flip"/></svg></button>
+    <input type="range" id="sticker-opacity" min="10" max="100" aria-label="Opacity" title="Opacity">
+    <button class="icon-btn" type="button" data-sticker-action="duplicate" aria-label="Duplicate" title="Duplicate"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+    <button class="icon-btn" type="button" data-sticker-action="delete" aria-label="Delete" title="Delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+  </div>
 
   <dialog class="dialog" id="dialog" aria-labelledby="dialog-title">
     <form method="dialog">

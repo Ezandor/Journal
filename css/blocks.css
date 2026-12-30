@@ -10,6 +10,7 @@
 
 .block {
   --line-height: 24px;
+  position: relative; /* attached stickers are placed from here; no z-index, so they stack with all others */
   display: flex;
   flex-direction: column;
   grid-column: span var(--span, 12);

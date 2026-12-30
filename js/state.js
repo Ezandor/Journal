@@ -8,9 +8,9 @@
  * "nothing changed here" test for storage.js.
  *
  * Events:
- *   change   { reason, pageId, liveBlockId }  the document changed
+ *   change   { reason, pageId, liveBlockId, info }  the document changed
  *   active   { pageId }                       a different page was opened
- *   mode     { mode }                         Write or Layout was chosen
+ *   mode     { mode }                         Write, Layout or Stickers was chosen
  *   history  { canUndo, canRedo }             undo/redo availability may have changed
  */
 
@@ -21,7 +21,7 @@ export const COALESCE_MS = 1000;
 export const THEMES = ['lavender', 'blush', 'beige', 'slate'];
 export const PAPER_STYLES = ['blank', 'lined', 'dotted', 'grid'];
 export const COL_SPANS = [4, 6, 8, 12];
-export const MODES = ['write', 'layout'];
+export const MODES = ['write', 'layout', 'sticker'];
 export const UNTITLED = 'Untitled page';
 
 /* ---------- Factories and helpers ---------- */
@@ -69,8 +69,15 @@ export function createJournal() {
 export function copyPage(page) {
   const copy = clone(page);
   copy.id = newId('pg');
-  for (const block of copy.blocks) block.id = newId('blk');
-  for (const sticker of copy.stickers) sticker.id = newId('stk');
+  const newIds = new Map();
+  for (const block of copy.blocks) {
+    newIds.set(block.id, newId('blk'));
+    block.id = newIds.get(block.id);
+  }
+  for (const sticker of copy.stickers) {
+    sticker.id = newId('stk');
+    if (sticker.blockId) sticker.blockId = newIds.get(sticker.blockId);
+  }
   return copy;
 }
 
@@ -135,9 +142,10 @@ export function initStore(nextDoc, pageId = null) {
  *             burst of typing or a drag is a single undo
  *   liveBlockId  the block whose DOM already shows this change because the user
  *             is typing in it, so the page engine must not rebuild it
+ *   info      anything else listeners need to describe the change
  */
 export function commit(nextDoc, options = {}) {
-  const { reason = 'edit', pageId = null, openPage, coalesce = null, liveBlockId = null } = options;
+  const { reason = 'edit', pageId = null, openPage, coalesce = null, liveBlockId = null, info = null } = options;
   const now = Date.now();
   const merge =
     coalesce !== null &&
@@ -160,7 +168,7 @@ export function commit(nextDoc, options = {}) {
   redoStack = [];
   lastCoalesce = { key: coalesce, at: now };
 
-  emit('change', { reason, pageId, liveBlockId });
+  emit('change', { reason, pageId, liveBlockId, info });
   if (activePageId !== previousActive) emit('active', { pageId: activePageId });
   emitHistory();
 }
@@ -279,15 +287,59 @@ export function moveBlock(pageId, blockId, toIndex) {
   patchPage(pageId, { blocks: blocks.toSpliced(from, 1).toSpliced(to, 0, blocks[from]) }, { reason: 'move-block' });
 }
 
+/** Stickers attached to a block are copied and deleted along with it. */
 export function duplicateBlock(pageId, blockId) {
-  const { blocks } = getPage(pageId);
+  const { blocks, stickers } = getPage(pageId);
   const index = blocks.findIndex((block) => block.id === blockId);
-  if (index >= 0) insertBlock(pageId, { ...clone(blocks[index]), id: newId('blk') }, index + 1);
+  if (index < 0) return;
+  const copy = { ...clone(blocks[index]), id: newId('blk') };
+  const attached = stickers.filter((sticker) => sticker.blockId === blockId)
+    .map((sticker) => ({ ...sticker, id: newId('stk'), blockId: copy.id }));
+  patchPage(pageId, {
+    blocks: blocks.toSpliced(index + 1, 0, copy),
+    stickers: [...stickers, ...attached],
+  }, { reason: 'add-block' });
 }
 
 export function deleteBlock(pageId, blockId) {
-  const blocks = getPage(pageId).blocks.filter((block) => block.id !== blockId);
-  patchPage(pageId, { blocks }, { reason: 'delete-block' });
+  const page = getPage(pageId);
+  const blocks = page.blocks.filter((block) => block.id !== blockId);
+  const stickers = page.stickers.filter((sticker) => sticker.blockId !== blockId);
+  patchPage(pageId, { blocks, stickers }, {
+    reason: 'delete-block', info: { stickers: page.stickers.length - stickers.length },
+  });
+}
+
+/* ---------- Sticker actions ---------- */
+
+/*
+ * A sticker's x and y are page pixels, or, if it has a `blockId`, pixels from
+ * that block's top left corner, so it travels with the block.
+ */
+
+/** Add a sticker, and its image if the journal does not hold that image yet. */
+export function addSticker(pageId, sticker, assetId, asset) {
+  const page = getPage(pageId);
+  if (!page) return;
+  const assets = Object.hasOwn(doc.assets, assetId) ? doc.assets : { ...doc.assets, [assetId]: asset };
+  const pages = doc.pages.map((p) => (p === page ? { ...page, stickers: [...page.stickers, sticker] } : p));
+  commit({ ...doc, assets, pages }, { reason: 'add-sticker', pageId });
+}
+
+export function replaceSticker(pageId, sticker, options = {}) {
+  const stickers = getPage(pageId).stickers.map((s) => (s.id === sticker.id ? sticker : s));
+  patchPage(pageId, { stickers }, { reason: 'sticker', ...options });
+}
+
+export function deleteSticker(pageId, id) {
+  const stickers = getPage(pageId).stickers.filter((sticker) => sticker.id !== id);
+  patchPage(pageId, { stickers }, { reason: 'delete-sticker' });
+}
+
+/** Remove an image from the library. Only for images no sticker uses. */
+export function deleteAsset(id) {
+  const { [id]: _removed, ...assets } = doc.assets;
+  commit({ ...doc, assets }, { reason: 'delete-asset' });
 }
 
 /* ---------- Journal actions ---------- */
