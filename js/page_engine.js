@@ -13,7 +13,8 @@ import {
   UNTITLED, COL_SPANS, on, getMode, getPage, getActivePage, getActivePageId, renamePage,
   updateBlock, patchPage, insertBlock, moveBlock, duplicateBlock, deleteBlock,
 } from './state.js';
-import { getBlockType, createBlock, renderBlockSettings, setPath } from './block_registry.js';
+import { getBlockType, createBlock, renderBlockSettings } from './block_registry.js';
+import { setPath } from './block_parts.js';
 import { el, icon, keepFocus, findField, placePopover, trackDrag } from './dom.js';
 
 export const PAGE_WIDTH = 816;

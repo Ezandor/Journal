@@ -1,7 +1,6 @@
 /**
  * ui_chrome.js: everything around the sheet. Page sidebar, block palette, sticker
  * library, mode toggle, toolbar, theme and paper pickers, import/export flow, dialogs and toasts.
- * The template picker joins in Phase 4.
  */
 import {
   UNTITLED, on, getDoc, getPage, getActivePage, getActivePageId, undo, redo,
@@ -13,6 +12,7 @@ import { BLOCKS } from './block_registry.js';
 import { addBlock, startPaletteDrag } from './page_engine.js';
 import { placeSticker, startLibraryDrag, dropPoint } from './sticker_layer.js';
 import { ACCEPTED_TYPES, BUILT_IN_STICKERS, isBuiltIn, usedAssetIds, assetIdFor, fileToAsset } from './sticker_assets.js';
+import { mountTemplatePicker, openTemplatePicker, openSaveTemplate } from './template_picker.js';
 import { el, icon, placePopover, trackDrag } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,13 @@ export function mountChrome() {
   mountModes();
   mountPalette();
   mountStickerLibrary();
+  mountTemplatePicker({
+    onPicked(template) {
+      closeDrawer();
+      if (template.blank) $('page-title').focus();
+    },
+    showToast: (message, undoable) => showToast(message, undoable ? { actionLabel: 'Undo', onAction: undoThisStep() } : {}),
+  });
   mountDrawer();
   mountImport();
 
@@ -70,6 +77,8 @@ export function showToast(message, { actionLabel = '', onAction = null, sticky =
     toast.hidden = true;
     onAction?.();
   };
+  // An open window makes everything outside it unreachable, so show the toast inside it.
+  (document.querySelector('dialog[open]') ?? $('toast-region')).append(toast);
   toast.hidden = false;
   clearTimeout(toastTimer);
   if (!sticky) toastTimer = setTimeout(() => { toast.hidden = true; }, 7000);
@@ -140,15 +149,10 @@ function runExport() {
   showToast(`Exported ${exportJournal()}`);
 }
 
-function newPage() {
-  addPage();
-  closeDrawer();
-  $('page-title').focus();
-}
-
 function mountActions() {
   const actions = {
-    'new-page': newPage,
+    'new-page': () => openTemplatePicker(),
+    'use-template': () => openTemplatePicker(getActivePageId()),
     undo,
     redo,
     export: runExport,
@@ -375,6 +379,7 @@ function mountPageMenu() {
   const commands = {
     rename: startRename,
     duplicate: (id) => focusItem(duplicatePage(id)),
+    template: openSaveTemplate,
     up: (id) => shiftPage(id, -1),
     down: (id) => shiftPage(id, 1),
     delete: removePage,

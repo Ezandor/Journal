@@ -22,6 +22,18 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+/** Build an SVG element. Same rules as `el`, attributes and listeners only. */
+export function svg(tag, props = {}, ...children) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false));
+  return node;
+}
+
 /** An icon from the sprite in index.html. */
 export function icon(name) {
   const svg = document.createElementNS(SVG_NS, 'svg');

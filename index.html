@@ -38,6 +38,16 @@
     <symbol id="i-b-table" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17M3.5 14.5h17M10 5v14"/></symbol>
     <symbol id="i-b-panels" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></symbol>
     <symbol id="i-b-scale" viewBox="0 0 24 24"><path d="M3 12h18M5 9.5v5M19 9.5v5"/><circle cx="13" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-b-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></symbol>
+    <symbol id="i-b-pixels" viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 10h4v4h-4zM16 4h4v4h-4zM4 16h4v4H4z" fill="currentColor"/><path d="M10 4h4v4h-4zM4 10h4v4H4zM16 10h4v4h-4zM10 16h4v4h-4zM16 16h4v4h-4z"/></symbol>
+    <symbol id="i-b-challenge" viewBox="0 0 24 24"><path d="M6 21V4M6 4h12l-3 4 3 4H6"/></symbol>
+    <symbol id="i-b-steps" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="6" cy="18.5" r="2.3"/><path d="M12 5.5h8M12 12h8M12 18.5h8"/></symbol>
+    <symbol id="i-b-diagram" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m6.5 6.5 3.3 3.3M17.5 6.5l-3.3 3.3M6.5 17.5l3.3-3.3M17.5 17.5l-3.3-3.3"/></symbol>
+    <symbol id="i-b-reference" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-template" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M4 9h16M11 9v11.5"/></symbol>
     <!-- Counter icons -->
     <symbol id="i-c-glass" viewBox="0 0 24 24"><path d="M6 4h12l-1.5 16h-9z"/><path d="M6.8 10h10.4"/></symbol>
     <symbol id="i-c-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.900.8-4.3 4.100 1.100 5.900-5.3-2.900-5.3 2.900 1.100-5.900-4.3-4.100 5.900-.8z"/></symbol>
@@ -135,9 +145,14 @@
             <div class="block-layer" id="block-layer"></div>
             <div class="page-hint" id="page-hint" hidden>
               <p>This page is empty.</p>
-              <button class="btn" type="button" data-action="show-blocks">
-                <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add blocks
-              </button>
+              <div class="hint-actions">
+                <button class="btn" type="button" data-action="use-template">
+                  <svg class="icon" aria-hidden="true"><use href="#i-template"/></svg>Use a template
+                </button>
+                <button class="btn" type="button" data-action="show-blocks">
+                  <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add blocks
+                </button>
+              </div>
             </div>
             <div class="sticker-layer" id="sticker-layer"></div>
           </article>
@@ -159,6 +174,7 @@
   <div class="menu" id="page-menu" popover role="menu" aria-label="Page actions">
     <button type="button" role="menuitem" data-command="rename">Rename</button>
     <button type="button" role="menuitem" data-command="duplicate">Duplicate</button>
+    <button type="button" role="menuitem" data-command="template">Save as template</button>
     <button type="button" role="menuitem" data-command="up">Move up</button>
     <button type="button" role="menuitem" data-command="down">Move down</button>
     <button type="button" role="menuitem" data-command="delete" class="is-danger">Delete</button>
@@ -174,6 +190,32 @@
     <button class="icon-btn" type="button" data-sticker-action="duplicate" aria-label="Duplicate" title="Duplicate"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
     <button class="icon-btn" type="button" data-sticker-action="delete" aria-label="Delete" title="Delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
   </div>
+
+  <dialog class="picker-dialog" id="template-picker" aria-labelledby="template-heading">
+    <div class="picker-inner">
+      <header class="picker-head">
+        <h2 id="template-heading">New page</h2>
+        <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="template-search" aria-label="Search templates" placeholder="Search templates" autocomplete="off"></label>
+        <span class="template-count" id="template-count" role="status"></span>
+        <button class="icon-btn" type="button" id="template-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="template-categories" id="template-categories" role="group" aria-label="Category"></div>
+      <p class="template-none" id="template-none" hidden>No template matches. Try another word, or start with a blank page.</p>
+      <div class="template-grid" id="template-grid"></div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="save-template" aria-labelledby="save-template-title">
+    <form method="dialog">
+      <h2 id="save-template-title">Save as template</h2>
+      <label class="form-row"><span>Name</span><input type="text" id="save-template-name" maxlength="200" autocomplete="off"></label>
+      <label class="form-check"><input class="check" type="checkbox" id="save-template-keep"><span>Include what I’ve written<small>Leave this off to keep only the layout, stickers, checklist items and challenge prompts.</small></span></label>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn btn-primary" value="ok" id="save-template-ok">Save template</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="dialog" id="dialog" aria-labelledby="dialog-title">
     <form method="dialog">

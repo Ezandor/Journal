@@ -308,7 +308,8 @@ export function validateJournal(input) {
       updatedAt: text(meta.updatedAt, new Date().toISOString()),
     },
     assets,
-    customTemplates: list(data.customTemplates, 'customTemplates'),
+    // A custom template is a saved page, so the same rules apply.
+    customTemplates: list(data.customTemplates, 'customTemplates').map((page, i) => checkPage(page, `Template ${i + 1}`)),
     pages: list(data.pages, 'pages').map((page, i) => checkPage(page, `Page ${i + 1}`)),
     ...unknown,
   };

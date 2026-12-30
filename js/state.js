@@ -155,7 +155,7 @@ export function commit(nextDoc, options = {}) {
 
   const before = { doc, pageId: activePageId };
   const previousActive = activePageId;
-  doc = stamped(nextDoc);
+  doc = reason === 'import' ? nextDoc : stamped(nextDoc); // an imported journal keeps its own date
   activePageId = existingPageId(openPage ?? activePageId);
 
   const after = { doc, pageId: activePageId };
@@ -340,6 +340,16 @@ export function deleteSticker(pageId, id) {
 export function deleteAsset(id) {
   const { [id]: _removed, ...assets } = doc.assets;
   commit({ ...doc, assets }, { reason: 'delete-asset' });
+}
+
+/* ---------- Template actions ---------- */
+
+export function saveTemplate(template) {
+  commit({ ...doc, customTemplates: [...doc.customTemplates, template] }, { reason: 'save-template' });
+}
+
+export function deleteTemplate(id) {
+  commit({ ...doc, customTemplates: doc.customTemplates.filter((template) => template.id !== id) }, { reason: 'delete-template' });
 }
 
 /* ---------- Journal actions ---------- */

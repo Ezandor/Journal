@@ -402,3 +402,212 @@
 @media (prefers-reduced-motion: reduce) {
   .block.is-new { animation: none; }
 }
+
+/* ---------- Month calendar ---------- */
+
+.stepper { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; font: 600 18px/28px var(--font-page); }
+
+.stepper span { min-width: 9em; text-align: center; }
+
+.step-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+
+.step-btn:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+
+.calendar table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+
+.calendar th { padding: 2px 0 4px; font: 600 var(--text-sm)/20px var(--font-ui); }
+
+.calendar td { height: 78px; padding: 3px 6px; border: 1px solid var(--line); vertical-align: top; font-size: 14px; --line-height: 18px; line-height: 18px; }
+
+.calendar td.is-outside { background: color-mix(in srgb, var(--accent) 5%, var(--paper)); }
+
+.cal-day { display: block; color: var(--muted); font: 600 var(--text-xs)/18px var(--font-ui); }
+
+.cal-notes h4 { margin: 12px 0 2px; font: 600 var(--text-sm)/24px var(--font-ui); }
+
+/* ---------- Year mood grid ---------- */
+
+.pixel-grid { display: grid; grid-template-columns: 24px repeat(12, minmax(0, 1fr)); gap: 2px; }
+
+.pixel-head { overflow: hidden; color: var(--muted); font: var(--text-xs)/18px var(--font-ui); text-align: center; }
+
+.pixel { height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: transparent; }
+
+.pixel:hover { border-color: var(--accent); }
+
+.pixel:focus-visible { z-index: 1; outline-offset: 0; }
+
+.pixel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 12px; }
+
+.legend-item { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border: 1px solid transparent; border-radius: 16px; background: none; font: var(--text-sm)/22px var(--font-ui); }
+
+.legend-item:hover { border-color: var(--line); }
+
+.legend-item[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
+
+.legend-dot { width: 16px; height: 16px; border-radius: 4px; }
+
+.screen-hint { margin: 6px 0 0; color: var(--muted); font: var(--text-xs)/18px var(--font-ui); text-align: center; }
+
+/* ---------- Challenge ---------- */
+
+.challenge { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.challenge[data-days="12"] { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+.challenge li { --line-height: 19px; display: flex; flex-direction: column; min-height: 88px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; font-size: 14px; line-height: 19px; }
+
+.challenge li:has(.check:checked) { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+
+.challenge-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font: 600 17px/20px var(--font-page); color: var(--accent); }
+
+/* ---------- Guided steps ---------- */
+
+.steps { margin: 0; padding: 0; list-style: none; }
+
+.steps li { display: flex; gap: 14px; padding: 10px 0; }
+
+.steps li:first-child { padding-top: 0; }
+
+.steps li + li { border-top: 1px solid var(--rule); }
+
+.step-badge { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 600 18px/1 var(--font-page); }
+
+.step-body { flex: 1; min-width: 0; }
+
+.step-body h4 { margin: 0; font: 600 16px/24px var(--font-page); overflow-wrap: anywhere; }
+
+.step-rating { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 14px; padding-top: 8px; font: 600 var(--text-sm)/28px var(--font-ui); overflow-wrap: anywhere; }
+
+.step-rating .scale-value { min-width: 2.6em; }
+
+/* ---------- Diagram ---------- */
+
+.diagram { position: relative; min-height: 0; aspect-ratio: 692 / 480; container-type: inline-size; }
+
+.block-body > .diagram { flex: none; }
+
+.diagram.is-rings { width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 1; }
+
+.diagram svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.diagram line { stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; opacity: 0.55; }
+
+.ring { stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; fill: var(--paper); }
+
+.ring-0 { fill: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+
+.ring-centre { fill: color-mix(in srgb, var(--accent) 24%, var(--paper)); stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+
+.node {
+  --line-height: 18px;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.node textarea { text-align: center; }
+
+.node .grow { flex: none; }
+
+.node.is-centre { z-index: 1; background: color-mix(in srgb, var(--accent) 16%, var(--paper)); font-weight: 600; }
+
+.node-caption { color: var(--muted); font: 600 11px/15px var(--font-ui); }
+
+.is-bubbles .node { min-height: 84px; padding: 12px 18px; border-radius: 50%; }
+
+.is-rings .node { padding: 0; border: 0; background: none; }
+
+@container (max-width: 480px) {
+  .node { --line-height: 14px; padding: 3px 5px; font-size: 11px; line-height: 14px; }
+
+  .node-caption { font-size: 9px; line-height: 12px; }
+
+  .is-bubbles .node { min-height: 0; padding: 7px 10px; }
+}
+
+/* ---------- Reference card ---------- */
+
+.wheel { display: block; width: 100%; max-width: 680px; margin: 0 auto; }
+
+/* Wedge colours are light in every theme, so their text stays dark. */
+.wedge { cursor: pointer; }
+
+.wedge path { stroke: #fffdf8; stroke-width: 1.5; }
+
+.wedge text { fill: #2c2833; font: 12.5px var(--font-ui); pointer-events: none; }
+
+.wedge.ring-0 text { font: 600 17px var(--font-page); }
+
+.wedge.ring-1 path { fill-opacity: 0.72; }
+
+.wedge.ring-1 text { font-weight: 600; }
+
+.wedge.ring-2 path { fill-opacity: 0.48; }
+
+[data-theme="slate"] .wedge.ring-1 path { fill-opacity: 0.9; }
+
+[data-theme="slate"] .wedge.ring-2 path { fill-opacity: 0.78; }
+
+.wedge:hover path { fill-opacity: 1; }
+
+.wedge[aria-pressed="true"] path { fill-opacity: 1; stroke: #2c2833; stroke-width: 2.5; }
+
+.wedge[aria-pressed="true"] text { font-weight: 700; }
+
+.wedge:focus-visible { outline: none; }
+
+.wedge:focus-visible path { stroke: var(--accent); stroke-width: 4; }
+
+.picked { margin: 10px 0 0; text-align: center; overflow-wrap: anywhere; }
+
+.picked.is-empty { color: var(--muted); font-style: italic; }
+
+.card-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 24px; }
+
+.card-section { min-width: 0; }
+
+.card-section h4 { margin: 0 0 4px; font: 600 16px/24px var(--font-page); color: var(--accent); }
+
+.card-section ul { margin: 0; padding: 0 0 0 18px; }
+
+.card-section li { margin-bottom: 4px; line-height: 22px; overflow-wrap: anywhere; }
+
+.is-affirmations ul { padding: 0; list-style: none; }
+
+.is-affirmations li { padding: 4px 0; border-bottom: 1px solid var(--rule); font-style: italic; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.chip { padding: 1px 9px; border: 1px solid var(--line); border-radius: 12px; background: none; font: var(--text-sm)/20px var(--font-ui); }
+
+.chip:hover { border-color: var(--accent); }
+
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+
+.card-title { width: 100%; padding: 0; border: 0; background: transparent; color: var(--accent); font: 600 16px/24px var(--font-page); }
+
+.card-title:focus { outline: none; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+
+.card-tools { grid-column: 1 / -1; }
+
+/* ---------- More settings fields ---------- */
+
+.col-label.is-wide { width: 46%; }
+
+.set-card { display: grid; gap: 4px; margin-bottom: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+
+.set-card-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-weight: 600; }
+
+.block-settings .set-card .remove-btn { height: 24px; }
+
+.block-settings input[type="color"] { width: 40px; flex: none; padding: 3px; cursor: pointer; }
