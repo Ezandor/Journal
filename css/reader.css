@@ -31,9 +31,11 @@
 
 .reader-head .icon-btn { width: 28px; }
 
-.reader-foot { padding: 12px 14px; border-top: 1px solid var(--line); }
+.reader-foot { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
 
-.reader-foot .btn { width: 100%; }
+.reader-foot .btn { flex: 1; min-height: 44px; padding-inline: 8px; white-space: nowrap; }
+
+.reader-foot:not(:has(.btn:not([hidden]))) { display: none; }
 
 [data-view="read"] .library-remove, [data-view="read"] .library-note { display: none; }
 

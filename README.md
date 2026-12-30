@@ -20,7 +20,7 @@ On pages with tick boxes, a palette of pen colours floats beside the page. Tap a
 
 ## Install it as an app
 
-Chrome and Edge offer to install the journal from the address bar or the menu. On an iPad or iPhone, use Share, then Add to Home Screen. It then opens in its own window and works without a connection.
+Choose Install in the side panel. In Chrome and Edge this installs the journal; in browsers that don't allow that, it shows the steps. On an iPad or iPhone these are Share, then Add to Home Screen. The journal then opens in its own window and works without a connection.
 
 On an iPad or iPhone the installed app keeps its own storage, apart from Safari's. To move a journal over, export it in Safari and import that file in the app.
 

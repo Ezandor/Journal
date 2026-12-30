@@ -12,6 +12,7 @@ import { canLinkFile, mountFileSync, saveToFile, unlinkFile } from './file_sync.
 import { mountShortcuts } from './shortcuts.js';
 import { mountReader, renderReader } from './reader.js';
 import { mountFullscreen, toggleFullscreen } from './fullscreen.js';
+import { install, mountInstall } from './install.js';
 import { matchBrowserColor } from './pwa.js';
 import { BLOCKS } from './block_registry.js';
 import { addBlock, startPaletteDrag } from './page_engine.js';
@@ -41,6 +42,7 @@ export function mountChrome() {
   mountDrawer();
   mountReader({ onOpen: closeDrawer });
   mountFullscreen();
+  mountInstall();
   mountImport();
   mountFileActions();
   mountShortcuts({ save, undo, redo });
@@ -181,6 +183,7 @@ function mountActions() {
     'read-stickers': () => setMode('sticker'),
     edit: () => setMode('layout'),
     fullscreen: toggleFullscreen,
+    install: () => install({ exportFile: runExport }),
     'upload-stickers': () => $('sticker-files').click(),
   };
   document.addEventListener('click', (event) => {

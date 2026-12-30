@@ -33,6 +33,7 @@ const FILES = [
   './js/dom.js',
   './js/file_sync.js',
   './js/fullscreen.js',
+  './js/install.js',
   './js/main.js',
   './js/page_engine.js',
   './js/pen.js',
