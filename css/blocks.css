@@ -80,6 +80,7 @@
 }
 
 .check {
+  position: relative;
   display: grid;
   place-content: center;
   width: 18px;
@@ -105,6 +106,14 @@
 .check:checked { border-color: var(--accent); background: var(--accent); }
 
 .check:checked::before { content: ""; }
+
+/* Ticked with a pen colour, see pen.js. The darker edge keeps pastels visible on the paper. */
+.check.is-inked:checked { border-color: color-mix(in srgb, var(--tick) 72%, var(--ink)); background: var(--tick); }
+
+.check.is-inked::before { border-color: var(--tick-ink); }
+
+/* A larger target for a pen or a finger than the box itself. */
+.check::after { content: ""; position: absolute; inset: -5px -8px; }
 
 .add-btn {
   display: inline-flex;
@@ -425,27 +434,45 @@
 
 .cal-notes h4 { margin: 12px 0 2px; font: 600 var(--text-sm)/24px var(--font-ui); }
 
-/* ---------- Year mood grid ---------- */
+/* ---------- Pixel tracker ---------- */
 
-.pixel-grid { display: grid; grid-template-columns: 24px repeat(12, minmax(0, 1fr)); gap: 2px; }
+.year-grid { container-type: inline-size; }
 
-.pixel-head { overflow: hidden; color: var(--muted); font: var(--text-xs)/18px var(--font-ui); text-align: center; }
+/* The legend's column takes its share first, which keeps the days close to square. */
+.pixel-layout { display: grid; grid-template-columns: minmax(0, 348px) minmax(100px, 160px); justify-content: center; gap: 18px; }
 
-.pixel { height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: transparent; }
+.pixel-grid { display: grid; grid-template-columns: 22px repeat(12, minmax(0, 1fr)); align-content: start; align-items: center; gap: 2px; }
+
+.pixel-head { overflow: hidden; color: var(--muted); font: 11px/18px var(--font-ui); text-align: center; }
+
+.pixel { width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: transparent; }
 
 .pixel:hover { border-color: var(--accent); }
 
 .pixel:focus-visible { z-index: 1; outline-offset: 0; }
 
-.pixel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 12px; }
+.pixel-side { padding-top: 20px; }
 
-.legend-item { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border: 1px solid transparent; border-radius: 16px; background: none; font: var(--text-sm)/22px var(--font-ui); }
+.pixel-legend { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+
+.legend-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px 4px 6px; border: 1px solid transparent; border-radius: 16px; background: none; font: var(--text-sm)/20px var(--font-ui); text-align: left; overflow-wrap: anywhere; }
 
 .legend-item:hover { border-color: var(--line); }
 
 .legend-item[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
 
-.legend-dot { width: 16px; height: 16px; border-radius: 4px; }
+.legend-dot { width: 16px; height: 16px; flex: none; border-radius: 3px; }
+
+.pixel-side .screen-hint { padding: 0 6px; text-align: left; }
+
+/* In a third-width block there is no room beside the days. */
+@container (max-width: 300px) {
+  .pixel-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+
+  .pixel-side { padding-top: 0; }
+
+  .pixel-legend { flex-flow: row wrap; }
+}
 
 .screen-hint { margin: 6px 0 0; color: var(--muted); font: var(--text-xs)/18px var(--font-ui); text-align: center; }
 
@@ -458,6 +485,8 @@
 .challenge li { --line-height: 19px; display: flex; flex-direction: column; min-height: 88px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; font-size: 14px; line-height: 19px; }
 
 .challenge li:has(.check:checked) { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+
+.challenge li.is-inked:has(.check:checked) { background: color-mix(in srgb, var(--tick) 26%, var(--paper)); }
 
 .challenge-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font: 600 17px/20px var(--font-page); color: var(--accent); }
 

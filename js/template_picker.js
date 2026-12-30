@@ -134,7 +134,7 @@ function use(template) {
       addPage(page);
     }
   }
-  setMode('write');
+  setMode(template.blank ? 'layout' : 'write'); // a blank page needs blocks first
   afterPick(template);
 }
 

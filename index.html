@@ -6,14 +6,21 @@
   <title>My Journal</title>
   <meta name="description" content="A private journal that lives in your browser and saves to a single file.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='3' width='22' height='26' rx='3' fill='%2366509a'/%3E%3Cpath d='M10 3v26' stroke='%23ece8f5' stroke-width='2'/%3E%3Cpath d='M20 3v10l-2.5-2.5L15 13V3z' fill='%23ece8f5'/%3E%3C/svg%3E">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#d3cce3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Journal">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/layout.css">
   <link rel="stylesheet" href="./css/blocks.css">
   <link rel="stylesheet" href="./css/stickers.css">
+  <link rel="stylesheet" href="./css/reader.css">
+  <link rel="stylesheet" href="./css/pen.css">
   <link rel="stylesheet" href="./css/print.css" media="print">
   <script type="module" src="./js/main.js"></script>
 </head>
-<body>
+<body data-view="read">
   <!-- Icon sprite -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
@@ -24,6 +31,9 @@
     <symbol id="i-grip" viewBox="0 0 24 24"><path stroke-width="2.4" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></symbol>
     <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l4 4v12H4V5a1 1 0 0 1 1-1zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19 4 20zM14 6.5l3.5 3.5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></symbol>
@@ -65,13 +75,28 @@
 
   <div class="app" id="app" hidden>
     <aside class="sidebar" id="sidebar" aria-label="Journal">
-      <input class="journal-title" id="journal-title" type="text" aria-label="Journal title" placeholder="My Journal" autocomplete="off" maxlength="120">
-      <div class="sidebar-tabs" role="tablist" aria-label="Sidebar">
+      <!-- Write Mode: contents or stickers, and the way to the full interface -->
+      <div class="reader-head read-only">
+        <div class="reader-tabs" id="reader-tabs" role="group" aria-label="Side panel">
+          <button type="button" data-action="read-contents" aria-pressed="true">Contents</button>
+          <button type="button" data-action="read-stickers" aria-pressed="false">Stickers</button>
+        </div>
+        <button class="btn reader-edit" type="button" data-action="edit" title="Change the layout, themes and files">Edit</button>
+        <button class="icon-btn" type="button" data-action="close-panel" aria-label="Hide this panel" title="Hide this panel"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+      </div>
+      <nav class="contents read-only" id="contents" aria-label="Contents">
+        <h2 id="contents-title"></h2>
+        <ol id="contents-list"></ol>
+        <button class="btn" type="button" data-action="new-page"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New page</button>
+      </nav>
+
+      <input class="journal-title edit-only" id="journal-title" type="text" aria-label="Journal title" placeholder="My Journal" autocomplete="off" maxlength="120">
+      <div class="sidebar-tabs edit-only" role="tablist" aria-label="Sidebar">
         <button type="button" role="tab" id="tab-pages" aria-controls="panel-pages" aria-selected="true">Pages</button>
         <button type="button" role="tab" id="tab-blocks" aria-controls="panel-blocks" aria-selected="false">Blocks</button>
         <button type="button" role="tab" id="tab-stickers" aria-controls="panel-stickers" aria-selected="false">Stickers</button>
       </div>
-      <div class="sidebar-panel" id="panel-pages" role="tabpanel" aria-labelledby="tab-pages">
+      <div class="sidebar-panel edit-only" id="panel-pages" role="tabpanel" aria-labelledby="tab-pages">
         <ul class="page-list" id="page-list" aria-label="Pages"></ul>
         <button class="btn btn-primary sidebar-new" type="button" data-action="new-page">
           <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New page
@@ -82,14 +107,18 @@
         <div class="palette" id="palette"></div>
       </div>
       <div class="sidebar-panel" id="panel-stickers" role="tabpanel" aria-labelledby="tab-stickers" hidden>
-        <button class="btn btn-primary sidebar-upload" type="button" data-action="upload-stickers">
+        <button class="btn btn-primary sidebar-upload edit-only" type="button" data-action="upload-stickers">
           <svg class="icon" aria-hidden="true"><use href="#i-import"/></svg>Upload images
         </button>
         <input type="file" id="sticker-files" multiple hidden>
         <p class="palette-help">Click to add, or drag onto the page.</p>
         <div class="sticker-library" id="sticker-library"></div>
+        <p class="palette-help read-only">To add your own images, choose Edit, then Stickers.</p>
       </div>
-      <div class="sidebar-foot">
+      <div class="reader-foot read-only" data-fullscreen>
+        <button class="btn" type="button" data-action="fullscreen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="sidebar-foot edit-only">
         <fieldset class="picker" id="theme-picker">
           <legend class="sr-only">Theme</legend>
           <span class="picker-label" aria-hidden="true">Theme</span>
@@ -119,7 +148,7 @@
     <div class="scrim" id="scrim"></div>
 
     <div class="main">
-      <header class="toolbar">
+      <header class="toolbar edit-only">
         <button class="icon-btn only-narrow" type="button" id="sidebar-toggle" aria-label="Pages" aria-controls="sidebar" aria-expanded="false">
           <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
         </button>
@@ -131,9 +160,10 @@
         </button>
         <input class="toolbar-title" id="page-title" type="text" aria-label="Page title" placeholder="Untitled page" autocomplete="off" maxlength="200">
         <span class="save-status" id="save-status"></span>
+        <button class="icon-btn toolbar-fullscreen" type="button" data-action="fullscreen" data-fullscreen aria-label="Full screen" title="Full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
         <fieldset class="mode-toggle" id="mode-toggle">
           <legend class="sr-only">Mode</legend>
-          <label title="Fill in the page"><input type="radio" name="mode" value="write" checked><span>Write</span></label>
+          <label title="Read and fill in the page, without the menus"><input type="radio" name="mode" value="write" checked><span>Write</span></label>
           <label title="Add, move and resize blocks"><input type="radio" name="mode" value="layout"><span>Layout</span></label>
           <label title="Decorate with stickers"><input type="radio" name="mode" value="sticker"><span>Stickers</span></label>
         </fieldset>
@@ -148,6 +178,7 @@
       </header>
 
       <main class="desk" id="desk" tabindex="-1">
+        <button class="icon-btn reader-open read-only" type="button" id="reader-open" data-action="open-panel" aria-label="Contents" title="Contents" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
         <div class="print-paper" id="print-paper"></div>
         <div class="sheet-frame" id="sheet-frame">
           <article class="sheet" id="sheet">
@@ -174,7 +205,9 @@
           </button>
         </div>
       </main>
-      <button class="btn btn-primary narrow-add" type="button" id="narrow-add" data-action="open-tools" hidden>
+      <div class="pen-palette read-only" id="pen-palette" role="toolbar" aria-label="Pen colours" aria-orientation="vertical" hidden></div>
+      <button class="btn btn-primary reader-done read-only" type="button" id="reader-done" data-action="read-contents" hidden>Done with stickers</button>
+      <button class="btn btn-primary narrow-add edit-only" type="button" id="narrow-add" data-action="open-tools" hidden>
         <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span></span>
       </button>
     </div>
@@ -223,6 +256,20 @@
       <div class="dialog-actions">
         <button class="btn" value="cancel" formnovalidate>Cancel</button>
         <button class="btn btn-primary" value="ok" id="save-template-ok">Save template</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog color-dialog" id="color-dialog" aria-labelledby="color-dialog-title">
+    <form method="dialog">
+      <h2 id="color-dialog-title">Add a colour</h2>
+      <div id="color-wheel"></div>
+      <div class="color-result"><span id="color-sample"></span>This is how a tick will look.</div>
+      <div class="own-colors" id="own-colors" hidden><h3>Your colours: tap one to remove it</h3><div id="own-colors-list"></div></div>
+      <p id="color-full" hidden>The palette is full. Remove a colour to add another.</p>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel">Cancel</button>
+        <button class="btn btn-primary" value="ok" id="color-ok">Add colour</button>
       </div>
     </form>
   </dialog>

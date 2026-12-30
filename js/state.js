@@ -359,6 +359,11 @@ export function setTheme(theme) {
   commit({ ...doc, meta: { ...doc.meta, theme } }, { reason: 'theme' });
 }
 
+/** The user's own pen colours, see pen.js. */
+export function setPenColors(penColors) {
+  commit({ ...doc, meta: { ...doc.meta, penColors } }, { reason: 'pen-colors' });
+}
+
 export function setJournalTitle(title, options = {}) {
   if (doc.meta.title === title) return;
   commit({ ...doc, meta: { ...doc.meta, title } }, { reason: 'journal-title', ...options });

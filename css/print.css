@@ -52,7 +52,7 @@
 
 /* ---------- Only the sheet ---------- */
 
-.sidebar, .scrim, .toolbar, .narrow-add, .empty-state, .page-hint, .menu, .sticker-bar,
+.sidebar, .scrim, .toolbar, .reader-open, .reader-done, .pen-palette, .narrow-add, .empty-state, .page-hint, .menu, .sticker-bar,
 .sticker-frame, .slot-line, #toast-region, dialog, .toast { display: none !important; }
 
 html, body, .app, .main, .desk {
@@ -112,6 +112,8 @@ html, body, .app, .main, .desk {
 .block :focus, .block textarea:focus-visible { outline: none; background-color: transparent; }
 
 .block .day-pill:focus[aria-pressed="true"], .block .mood-btn:focus[aria-pressed="true"], .block .check:focus:checked { background-color: var(--accent); }
+
+.block .check.is-inked:focus:checked { background-color: var(--tick); }
 
 /* A rating nobody set yet is an empty line to mark by hand. */
 .scale.is-unset input { opacity: 0.3; }

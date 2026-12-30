@@ -3,6 +3,7 @@
  * may come from an imported file, date helpers, and shared form fields.
  */
 import { el, icon } from './dom.js';
+import { getPen, tickColor, paintTick } from './pen.js';
 
 /* ---------- Reading untrusted values ---------- */
 
@@ -64,15 +65,31 @@ export function writeField(ctx, path, value, { label, placeholder = null, lines 
   return wrap;
 }
 
-export function checkField(ctx, path, checked, label) {
-  return el('input', {
+/**
+ * A tick box, filled with the pen's colour. Another colour goes over a tick
+ * that is there, and the same colour takes it away. `around` is an element
+ * that shows the colour too.
+ */
+export function checkField(ctx, path, value, label, around = null) {
+  let color = tickColor(value);
+  const box = el('input', {
     type: 'checkbox',
     class: 'check',
     'data-f': path,
     'aria-label': label,
-    checked: checked === true,
-    onchange: (event) => ctx.set(path, event.target.checked),
+    onchange: () => {
+      color = color === getPen() ? null : getPen();
+      show();
+      ctx.set(path, color === null ? false : { color });
+    },
   });
+  const show = () => {
+    box.checked = color !== null;
+    paintTick(box, color);
+    if (around) paintTick(around, color);
+  };
+  show();
+  return box;
 }
 
 export const addButton = (label, onclick) =>

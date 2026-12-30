@@ -1,4 +1,4 @@
-/** blocks_extra.js: calendar, year mood grid, challenge, guided steps, diagram and reference card. */
+/** blocks_extra.js: calendar, pixel tracker, challenge, guided steps, diagram and reference card. */
 import { newId } from './state.js';
 import { el, svg, icon } from './dom.js';
 import {
@@ -73,7 +73,7 @@ export const calendar_month = {
   },
 };
 
-/* ---------- 9. Year mood grid ---------- */
+/* ---------- 9. Pixel tracker ---------- */
 
 const mood = (id, label, color) => ({ id, label, color });
 
@@ -96,10 +96,10 @@ export const readMoods = (config) => arr(config.moods).map(obj).map((entry, i) =
 const brushes = new Map();
 
 export const year_pixel_grid = {
-  label: 'Year mood grid',
+  label: 'Pixel Tracker',
   hint: 'A year in colours, one square a day',
   icon: 'b-pixels',
-  colSpan: 12,
+  colSpan: 8,
   create: () => ({ title: 'My year in moods', config: { moods: defaultMoods() }, data: { year: null, cells: {} } }),
   start(data) { data.year ??= new Date().getFullYear(); },
   blank: () => ({ year: null, cells: {} }),
@@ -131,7 +131,7 @@ export const year_pixel_grid = {
 
     const buttons = [];
     const grid = el('div', { class: 'pixel-grid', role: 'group', 'aria-label': `Moods in ${year}` },
-      el('span'), MONTHS.map((name) => el('span', { class: 'pixel-head' }, name.slice(0, 3))),
+      el('span'), MONTHS.map((name) => el('span', { class: 'pixel-head', title: name }, name[0])),
       Array.from({ length: 31 }, (_, d) => [
         el('span', { class: 'pixel-head' }, d + 1),
         MONTHS.map((_name, m) => {
@@ -159,9 +159,11 @@ export const year_pixel_grid = {
 
     return el('div', { class: 'year-grid' },
       stepper(year, 'year', (by) => ctx.update((block) => { block.data.year = year + by; })),
-      grid,
-      legend,
-      el('p', { class: 'screen-hint' }, 'Click a day to change its colour, or pick a mood first and then click days.'));
+      el('div', { class: 'pixel-layout' },
+        grid,
+        el('div', { class: 'pixel-side' },
+          legend,
+          el('p', { class: 'screen-hint' }, 'Click a day to change its colour, or pick a mood first and then click days.'))));
   },
 };
 
@@ -181,11 +183,15 @@ export const challenge_grid = {
     const days = int(config.days, 1, 31, 30);
     const items = arr(data.items).map(obj);
     return el('ol', { class: 'challenge', 'data-days': days },
-      Array.from({ length: days }, (_, i) => el('li', {},
-        el('div', { class: 'challenge-head' },
-          el('span', {}, i + 1),
-          checkField(ctx, `items.${i}.done`, items[i]?.done, `Day ${i + 1} done`)),
-        writeField(ctx, `items.${i}.text`, items[i]?.text, { label: `Day ${i + 1}` }))));
+      Array.from({ length: days }, (_, i) => {
+        const card = el('li');
+        card.append(
+          el('div', { class: 'challenge-head' },
+            el('span', {}, i + 1),
+            checkField(ctx, `items.${i}.done`, items[i]?.done, `Day ${i + 1} done`, card)),
+          writeField(ctx, `items.${i}.text`, items[i]?.text, { label: `Day ${i + 1}` }));
+        return card;
+      }));
   },
 };
 

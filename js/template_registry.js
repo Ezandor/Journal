@@ -164,10 +164,10 @@ category('Mood & gratitude', [
     write(6, 'What do I need right now?', 4),
     write(6, 'One kind thing I can do for myself', 4),
   ]],
-  ['Yearly Mood Grid', 'A year in colours, one square a day', 'blank', () => [
+  ['Pixel Tracker', 'A year of moods in colours, one pixel a day', 'blank', () => [
     header(),
-    block('year_pixel_grid', 12, 'My year in moods', { moods: defaultMoods() }, { year: null, cells: {} }),
-    write(12, 'Patterns I notice', 3),
+    block('year_pixel_grid', 8, 'My year in moods', { moods: defaultMoods() }, { year: null, cells: {} }),
+    write(4, 'Patterns I notice', 12),
   ]],
   ['Daily Anxiety Tracker', 'Symptoms, sleep, anxiety level and medication', 'dotted', () => [
     header('date', 'days', 'mood'),

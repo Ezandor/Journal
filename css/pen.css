@@ -1,0 +1,111 @@
+/* pen.css: the floating pen palette and the window that adds colours. Sized for a pen or a finger. */
+
+.main { position: relative; }
+
+/* It stays beside the page, or as far right as the window allows. */
+.pen-palette {
+  --top: max(16px, calc(50% - 300px));
+  position: absolute;
+  top: var(--top);
+  left: min(calc(50% + 428px), calc(100% - 76px));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: 56px;
+  max-height: calc(100% - var(--top) - 16px);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--chrome);
+  box-shadow: 0 6px 20px rgb(var(--shadow) / 0.28);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media screen {
+  .desk.has-pen-strip { padding-right: 88px; padding-left: 20px; }
+}
+
+.pen-btn, .pen-swatch { display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; }
+
+.pen-btn .icon { width: 22px; height: 22px; }
+
+/* The pen shows the colour in hand, also when the palette is folded. */
+.pen-fold { position: relative; }
+
+.pen-fold::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 15px; height: 15px; border: 2px solid var(--chrome); border-radius: 50%; background: var(--pen); }
+
+.pen-swatches { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+
+.pen-swatch::before { content: ""; width: 30px; height: 30px; border-radius: 50%; background: var(--color); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
+
+.pen-swatch:hover::before { transform: scale(1.08); }
+
+.pen-swatch[aria-pressed="true"]::before { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.pen-swatch:focus-visible, .pen-btn:focus-visible { outline-offset: -2px; }
+
+/* A ring of all hues around the plus. */
+.pen-add {
+  border: 4px solid transparent;
+  background: linear-gradient(var(--chrome), var(--chrome)) padding-box,
+    conic-gradient(#f55, #fd5, #5d7, #5cf, #86f, #f5c, #f55) border-box;
+}
+
+.pen-palette.is-folded .pen-swatches, .pen-palette.is-folded .pen-add { display: none; }
+
+@media (max-width: 719px) {
+  .pen-palette { top: auto; right: 12px; bottom: 12px; left: auto; max-height: calc(100% - 24px); }
+
+  .pen-fold { order: 1; }
+}
+
+/* ---------- Colour window ---------- */
+
+.color-dialog { width: min(340px, calc(100vw - 24px)); }
+
+.color-dialog form { touch-action: manipulation; }
+
+.color-wheel { display: grid; justify-items: center; gap: 18px; margin: 18px 0 14px; }
+
+.wheel {
+  --dark: 0;
+  position: relative;
+  width: min(248px, 70vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(rgb(0 0 0 / var(--dark)), rgb(0 0 0 / var(--dark))),
+    radial-gradient(closest-side, #fff, transparent),
+    conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.wheel-thumb { position: absolute; width: 34px; height: 34px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.35); transform: translate(-50%, -50%); pointer-events: none; }
+
+.wheel-brightness { width: 100%; height: 44px; margin: 0; background: none; appearance: none; touch-action: none; }
+
+.wheel-brightness::-webkit-slider-runnable-track { height: 16px; border-radius: 8px; background: linear-gradient(to right, color-mix(in srgb, var(--full) 25%, #000), var(--full)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2); }
+
+.wheel-brightness::-moz-range-track { height: 16px; border-radius: 8px; background: linear-gradient(to right, color-mix(in srgb, var(--full) 25%, #000), var(--full)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2); }
+
+.wheel-brightness::-webkit-slider-thumb { width: 32px; height: 32px; margin-top: -8px; border: 3px solid #fff; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4); appearance: none; }
+
+.wheel-brightness::-moz-range-thumb { width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4); }
+
+.color-result { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; color: var(--muted); font-size: var(--text-sm); }
+
+.color-sample { display: grid; place-content: center; width: 40px; height: 40px; border-radius: 9px; background: var(--tick); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2); }
+
+.color-sample::before { content: ""; width: 11px; height: 20px; margin-top: -5px; border: solid var(--tick-ink); border-width: 0 4px 4px 0; transform: rotate(42deg); }
+
+.own-colors h3 { margin: 0 0 6px; font-size: var(--text-sm); }
+
+.own-colors div { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+
+.own-color { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--color); }
+
+.own-color .icon { padding: 2px; border-radius: 50%; background: var(--paper); color: var(--ink); }
+
+.color-dialog .btn { min-height: 44px; }

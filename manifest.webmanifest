@@ -1,0 +1,17 @@
+{
+  "name": "Modular Journal",
+  "short_name": "Journal",
+  "description": "A private journal that lives in your browser and saves to a single file.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#d3cce3",
+  "theme_color": "#d3cce3",
+  "lang": "en",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

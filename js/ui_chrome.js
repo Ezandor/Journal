@@ -10,6 +10,9 @@ import {
 import { exportJournal, readJournalFile } from './storage.js';
 import { canLinkFile, mountFileSync, saveToFile, unlinkFile } from './file_sync.js';
 import { mountShortcuts } from './shortcuts.js';
+import { mountReader, renderReader } from './reader.js';
+import { mountFullscreen, toggleFullscreen } from './fullscreen.js';
+import { matchBrowserColor } from './pwa.js';
 import { BLOCKS } from './block_registry.js';
 import { addBlock, startPaletteDrag } from './page_engine.js';
 import { placeSticker, startLibraryDrag, dropPoint } from './sticker_layer.js';
@@ -36,6 +39,8 @@ export function mountChrome() {
     showToast: (message, undoable) => showToast(message, undoable ? { actionLabel: 'Undo', onAction: undoThisStep() } : {}),
   });
   mountDrawer();
+  mountReader({ onOpen: closeDrawer });
+  mountFullscreen();
   mountImport();
   mountFileActions();
   mountShortcuts({ save, undo, redo });
@@ -130,6 +135,8 @@ function renderChrome() {
     checkRadio('paper-picker', page.paperStyle);
   }
   renderPageList();
+  renderReader();
+  matchBrowserColor();
 }
 
 function renderHistory({ canUndo, canRedo }) {
@@ -168,6 +175,12 @@ function mountActions() {
     import: () => $('import-file').click(),
     'show-blocks': showBlocks,
     'open-tools': () => setDrawer(true),
+    'open-panel': openPanel,
+    'close-panel': closePanel,
+    'read-contents': () => setMode('write'),
+    'read-stickers': () => setMode('sticker'),
+    edit: () => setMode('layout'),
+    fullscreen: toggleFullscreen,
     'upload-stickers': () => $('sticker-files').click(),
   };
   document.addEventListener('click', (event) => {
@@ -290,7 +303,7 @@ function undoThisStep() {
   const docAfterStep = getDoc();
   return () => {
     if (getDoc() === docAfterStep) undo();
-    else showToast('You have made other changes since. Use Undo in the toolbar to step back.');
+    else showToast('You have made other changes since. Use Undo to step back.');
   };
 }
 
@@ -444,9 +457,28 @@ function mountModes() {
   renderMode();
 }
 
+/**
+ * There are two views. 'read' is only the page, with a side panel that starts
+ * hidden; 'edit' is the full interface. Write Mode reads and Layout Mode edits.
+ * Stickers can be placed in both, so that mode stays in the view it came from.
+ */
+let view = 'read';
+
+export const isReading = () => view === 'read';
+
+function renderView(mode) {
+  const next = { write: 'read', layout: 'edit' }[mode] ?? view;
+  if (next !== view) setDrawer(false);
+  view = next;
+  document.body.dataset.view = view;
+  matchBrowserColor();
+}
+
 /** Each mode brings its own tools into the sidebar. */
 function renderMode() {
   const mode = getMode();
+  renderView(mode);
+  renderReader();
   const tools = MODE_TOOLS[mode];
   checkRadio('mode-toggle', mode);
   $('sidebar').querySelector('.sidebar-tabs').hidden = !tools;
@@ -548,6 +580,7 @@ function needPage() {
 
 async function addImageFiles(files, point = null) {
   if (!files.length || !needPage()) return;
+  if (isReading()) setMode('layout'); // new images are added in the full interface
   const failed = [];
   let placed = 0;
   for (const file of files) {
@@ -593,14 +626,34 @@ function renderLibrary() {
 
 /* ---------- Sidebar drawer (narrow screens) ---------- */
 
+/** On wide screens this only matters while reading: the full interface always shows its sidebar there. */
 function setDrawer(open) {
   $('sidebar').classList.toggle('is-open', open);
   $('scrim').classList.toggle('is-open', open);
+  $('app').classList.toggle('has-panel', open);
   $('sidebar-toggle').setAttribute('aria-expanded', String(open));
+  $('reader-open').setAttribute('aria-expanded', String(open));
 }
 
+/** After a choice in the sidebar: on narrow screens it covers the page, so get it out of the way. */
 function closeDrawer() {
+  if (narrowScreen.matches) setDrawer(false);
+}
+
+function openPanel() {
+  setDrawer(true);
+  $('contents-list').querySelector('[aria-current]')?.focus();
+}
+
+/** Hiding the panel in Write Mode goes back to writing, also from its stickers. */
+function closePanel() {
   setDrawer(false);
+  if (isReading()) {
+    setMode('write');
+    $('reader-open').focus();
+  } else {
+    $('sidebar-toggle').focus();
+  }
 }
 
 function mountDrawer() {
@@ -608,13 +661,11 @@ function mountDrawer() {
     setDrawer(true);
     focusItem(getActivePageId() ?? '');
   });
-  $('scrim').addEventListener('click', closeDrawer);
+  $('scrim').addEventListener('click', closePanel);
   $('sidebar').addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !narrowScreen.matches) return;
-    closeDrawer();
-    $('sidebar-toggle').focus();
+    if (event.key === 'Escape' && (isReading() || narrowScreen.matches)) closePanel();
   });
-  narrowScreen.addEventListener('change', closeDrawer);
+  narrowScreen.addEventListener('change', () => setDrawer(false));
 }
 
 /* ---------- Saving to a file ---------- */

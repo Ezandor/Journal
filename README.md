@@ -12,6 +12,18 @@ python3 -m http.server
 
 Then open <http://localhost:8000>.
 
+## Writing and editing
+
+The journal opens in Write Mode, which shows only the page. The button in the top left corner opens a side panel with the contents and the stickers. **Edit** in that panel brings back the full interface, for layout, themes, your own sticker images, and files.
+
+On pages with tick boxes, a palette of pen colours floats beside the page. Tap a colour, then a box. The same colour takes a tick away again, and another colour replaces it. The + adds colours of your own.
+
+## Install it as an app
+
+Chrome and Edge offer to install the journal from the address bar or the menu. On an iPad or iPhone, use Share, then Add to Home Screen. It then opens in its own window and works without a connection.
+
+On an iPad or iPhone the installed app keeps its own storage, apart from Safari's. To move a journal over, export it in Safari and import that file in the app.
+
 ## Deploy to Cloudflare
 
 The site is published as a Cloudflare Worker that only serves files. `wrangler.jsonc` says what to publish, so connecting the repository needs just these build settings:
