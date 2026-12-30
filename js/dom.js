@@ -66,13 +66,28 @@ export function keepFocus(container, rebuild) {
   const blockId = active?.closest?.('[data-block]')?.dataset.block;
   const start = active?.selectionStart;
   const end = active?.selectionEnd;
+  const before = active?.value;
   rebuild();
   if (key === undefined || document.activeElement === active) return;
   const scope = blockId ? container.querySelector(`[data-block="${CSS.escape(blockId)}"]`) : container;
   const field = scope && findField(scope, key);
   if (!field) return;
   field.focus({ preventScroll: true });
-  if (typeof start === 'number' && field.setSelectionRange) field.setSelectionRange(start, end);
+  if (typeof start !== 'number' || !field.setSelectionRange) return;
+  if (field.value === before) {
+    field.setSelectionRange(start, end);
+  } else {
+    const caret = endOfChange(before, field.value); // undo or redo changed the text
+    field.setSelectionRange(caret, caret);
+  }
+}
+
+/** Where the changed part of `after` ends, compared with `before`. */
+function endOfChange(before, after) {
+  let same = 0;
+  const limit = Math.min(before.length, after.length);
+  while (same < limit && before.at(-1 - same) === after.at(-1 - same)) same += 1;
+  return after.length - same;
 }
 
 export const findField = (scope, key) => scope.querySelector(`[data-f="${CSS.escape(key)}"]`);

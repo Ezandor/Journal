@@ -1,1 +1,156 @@
-/* print.css: A4/Letter output. Filled in Phase 5. */
+/*
+ * print.css: the open page on A4 or Letter paper. print.js works out the scale.
+ *
+ * Everything inside the sheet keeps its size. Buttons are made invisible
+ * instead of removed, so nothing moves and stickers stay where they were put.
+ */
+
+/* The sheet has its own margins. This also drops the browser's date and address lines. */
+@page { margin: 0; }
+
+:root {
+  --fit: var(--fit-letter, 1);
+  --paper-height: 1056px;
+}
+
+@media (max-width: 805px) {
+  :root { --fit: var(--fit-a4, 0.973); --paper-height: 1123px; }
+}
+
+@media (orientation: landscape) {
+  :root { --fit: var(--fit-landscape, 0.75); --paper-height: 794px; }
+}
+
+/*
+ * Safari compares the window with these sizes, not the paper. But it scales
+ * whatever we give it to the width of the paper, so a Letter sheet always fits.
+ */
+:root.print-safari { --fit: var(--fit-letter, 1); --paper-height: 1056px; }
+
+.print-safari body { min-width: var(--page-width); }
+
+/* White paper in every theme. */
+[data-theme] { --paper: #ffffff; }
+
+/* Dark slate would cover the whole sheet in ink, so it prints as its light counterpart. */
+[data-theme="slate"] {
+  color-scheme: light;
+  --ink: #1f2933;
+  --muted: #556371;
+  --line: #b7c3ce;
+  --accent: #2f6591;
+  --accent-ink: #ffffff;
+  --rule: #ccd6df;
+}
+
+* {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ---------- Only the sheet ---------- */
+
+.sidebar, .scrim, .toolbar, .narrow-add, .empty-state, .page-hint, .menu, .sticker-bar,
+.sticker-frame, .slot-line, #toast-region, dialog, .toast { display: none !important; }
+
+html, body, .app, .main, .desk {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: none;
+}
+
+.desk { position: relative; overflow: clip; }
+
+/*
+ * The finished layout is scaled as a picture. `zoom` would lay the text out
+ * again, and lines that wrap differently would push things out of place.
+ * Size containment makes the sheet one piece that cannot break across pages.
+ */
+.sheet-frame {
+  position: relative;
+  width: calc(var(--page-width) * var(--fit)) !important;
+  height: calc(var(--paper-height) - 3px) !important;
+  margin: 0 auto;
+  contain: size;
+}
+
+.sheet, [data-mode="sticker"] .sheet {
+  --rule-weight: 1px !important;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: clip;
+  transform: scale(var(--fit)) !important;
+}
+
+/*
+ * The pattern fills the paper, in line with the blocks: the centre of the
+ * sheet is where two tiles meet. It must not hang over the paper's sides, or
+ * Safari shrinks everything to make it fit.
+ */
+.print-paper {
+  --rule-step: calc(24px * var(--fit));
+  display: block;
+  position: absolute;
+  inset: 0;
+  background-position: calc(50% + var(--rule-step) / 2) 0;
+}
+
+/* ---------- Controls inside the sheet ---------- */
+
+.add-btn, .remove-btn, .step-btn, .screen-hint, .picked.is-empty { visibility: hidden; }
+
+.header-date::-webkit-calendar-picker-indicator { visibility: hidden; }
+
+.block ::placeholder { color: transparent; }
+
+.block :focus, .block textarea:focus-visible { outline: none; background-color: transparent; }
+
+.block .day-pill:focus[aria-pressed="true"], .block .mood-btn:focus[aria-pressed="true"], .block .check:focus:checked { background-color: var(--accent); }
+
+/* A rating nobody set yet is an empty line to mark by hand. */
+.scale.is-unset input { opacity: 0.3; }
+
+/* ---------- Pages too long for one sheet of paper ---------- */
+
+@page split { margin: 48px 0; }
+
+@page split:first { margin-top: 0; }
+
+.print-split body { page: split; }
+
+/* Full size. A4 is 22px narrower than the sheet, which only trims its empty margins. */
+.print-split .sheet-frame {
+  left: 50%;
+  width: var(--page-width) !important;
+  height: auto !important;
+  margin: 0 0 0 calc(var(--page-width) / -2);
+  contain: none;
+}
+
+.print-split .sheet { transform: none !important; }
+
+.print-split .print-paper { --rule-step: 24px; }
+
+.print-split .block-layer { padding-bottom: 0; }
+
+.print-split .block, .print-split .sticker, .print-split .panel,
+.print-split .block li, .print-split .block tr { break-inside: avoid; }
+
+/*
+ * Safari cannot keep a grid's blocks whole at a page break, but it does keep
+ * lines whole. So put the blocks in lines.
+ */
+.print-safari.print-split .block-layer { display: block; margin-right: -20px; padding-top: 28px; }
+
+.print-safari.print-split .block {
+  display: inline-flex;
+  width: calc((100% + 20px) * var(--span, 12) / 12 - 20px);
+  margin: 20px 20px 0 0;
+  vertical-align: top;
+}

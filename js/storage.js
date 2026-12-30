@@ -6,9 +6,7 @@
  *   assets    the asset dictionary, rewritten only when an image changes
  *   session   { activePageId }, which is per-device and not part of the file
  *   recovery  a stored journal that could not be read, kept so nothing is lost
- *
- * Binding a local file through the File System Access API arrives with the
- * Ctrl+S shortcut in Phase 5.
+ *   file      the file Ctrl+S saves to, see file_sync.js
  */
 import { withoutUnusedAssets } from './sticker_assets.js';
 import {
@@ -54,6 +52,15 @@ function writeAll(entries) {
     tx.oncomplete = () => resolve();
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
+}
+
+/** For small settings that belong to this browser, not to the journal. */
+export async function readKey(key) {
+  return (await readAll([key]))[0];
+}
+
+export async function writeKey(key, value) {
+  await writeAll({ [key]: value });
 }
 
 /* ---------- Load and auto-save ---------- */
@@ -336,9 +343,12 @@ export function downloadJson(content, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** What goes into a journal file: everything except uploaded images that no page uses. */
+export const journalFileContent = (doc) => serializeJournal(withoutUnusedAssets(doc));
+
 export function exportJournal() {
   const fileName = exportFileName();
-  downloadJson(serializeJournal(withoutUnusedAssets(getDoc())), fileName);
+  downloadJson(journalFileContent(getDoc()), fileName);
   return fileName;
 }
 

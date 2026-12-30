@@ -8,6 +8,8 @@ import {
   setPaperStyle, setTheme, setJournalTitle, replaceJournal, getMode, setMode, deleteAsset,
 } from './state.js';
 import { exportJournal, readJournalFile } from './storage.js';
+import { canLinkFile, mountFileSync, saveToFile, unlinkFile } from './file_sync.js';
+import { mountShortcuts } from './shortcuts.js';
 import { BLOCKS } from './block_registry.js';
 import { addBlock, startPaletteDrag } from './page_engine.js';
 import { placeSticker, startLibraryDrag, dropPoint } from './sticker_layer.js';
@@ -35,6 +37,8 @@ export function mountChrome() {
   });
   mountDrawer();
   mountImport();
+  mountFileActions();
+  mountShortcuts({ save, undo, redo });
 
   on('change', renderChrome);
   on('change', ({ reason, info }) => {
@@ -156,6 +160,11 @@ function mountActions() {
     undo,
     redo,
     export: runExport,
+    save,
+    unlink: () => {
+      unlinkFile();
+      showToast('Saving no longer goes to that file. The file itself is still there.');
+    },
     import: () => $('import-file').click(),
     'show-blocks': showBlocks,
     'open-tools': () => setDrawer(true),
@@ -380,6 +389,11 @@ function mountPageMenu() {
     rename: startRename,
     duplicate: (id) => focusItem(duplicatePage(id)),
     template: openSaveTemplate,
+    print: (id) => {
+      openPage(id);
+      closeDrawer();
+      window.print();
+    },
     up: (id) => shiftPage(id, -1),
     down: (id) => shiftPage(id, 1),
     delete: removePage,
@@ -601,6 +615,35 @@ function mountDrawer() {
     $('sidebar-toggle').focus();
   });
   narrowScreen.addEventListener('change', closeDrawer);
+}
+
+/* ---------- Saving to a file ---------- */
+
+async function save() {
+  const { status, name } = await saveToFile({
+    confirmOverwrite: (file) => showDialog({
+      title: `Replace the changes in ${file}?`,
+      body: 'Something else changed this file since you last saved here, perhaps this journal on another computer.\n\nTo keep those changes, cancel and import the file first.',
+      okLabel: 'Replace file',
+      cancelLabel: 'Cancel',
+    }),
+  });
+  if (status === 'saved') showToast(`Saved to ${name}`);
+  if (status === 'downloaded') showToast(`Exported ${name}`);
+  if (status === 'denied') showToast(`The browser was not allowed to save to ${name}.`, { actionLabel: 'Export instead', onAction: runExport });
+  if (status === 'failed') showToast(`Could not save to ${name ?? 'that file'}.`, { actionLabel: 'Export instead', onAction: runExport });
+}
+
+function mountFileActions() {
+  $('file-link').hidden = !canLinkFile;
+  mountFileSync({
+    onChange(link) {
+      $('save-label').textContent = link ? `Save to ${link.name}` : 'Save to a file…';
+      $('unlink-btn').hidden = !link;
+      $('file-state').hidden = !link;
+      $('file-state').textContent = link?.upToDate ? 'The file is up to date' : 'The file is missing your latest changes';
+    },
+  });
 }
 
 /* ---------- Import ---------- */

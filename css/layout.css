@@ -280,6 +280,14 @@ button { cursor: pointer; }
   border-top: 1px solid var(--line);
 }
 
+.file-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.file-link .btn { flex: 1; min-width: 0; }
+
+.file-link .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.file-state { flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--text-xs); }
+
 .file-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* ---------- Sidebar tabs and block palette ---------- */
@@ -510,6 +518,8 @@ button { cursor: pointer; }
 }
 
 .desk:focus { outline: none; }
+
+.print-paper { display: none; } /* see print.css */
 
 /* page_engine.js sizes the frame to the scaled sheet, so scrolling stays true. */
 .sheet-frame { margin: 0 auto; }

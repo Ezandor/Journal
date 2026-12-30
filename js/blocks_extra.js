@@ -406,7 +406,7 @@ function renderWheel(picked, toggle) {
     const [inner, outer] = [WHEEL_RADII[ring], WHEEL_RADII[ring + 1]];
     const middle = (from + to) / 2;
     const flip = middle > 180;
-    const radius = ring === 0 ? 62 : (inner + outer) / 2;
+    const radius = ring === 0 ? 66 : (inner + outer) / 2;
     const path = `M${point(inner, from)}L${point(outer, from)}A${outer} ${outer} 0 0 1 ${point(outer, to)}L${point(inner, to)}A${inner} ${inner} 0 0 0 ${point(inner, from)}Z`;
     const group = svg('g', {
       class: `wedge ring-${ring}`, role: 'button', 'data-f': `wheel.${wedges.length}`, 'aria-label': word, 'aria-pressed': String(picked.has(word)),
