@@ -12,15 +12,18 @@ python3 -m http.server
 
 Then open <http://localhost:8000>.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare
 
-Connect the repository with these settings:
+The site is published as a Cloudflare Worker that only serves files. `wrangler.jsonc` says what to publish, so connecting the repository needs just these build settings:
 
 | Setting | Value |
 |---|---|
-| Framework preset | None |
+| Production branch | `Main` |
 | Build command | *(empty)* |
-| Build output directory | `/` |
+| Deploy command | `npx wrangler deploy` |
+| Deploy command for other branches | `npx wrangler versions upload` |
+
+Work happens on `Working`. Merging it into `Main` publishes it.
 
 ## Shortcuts
 

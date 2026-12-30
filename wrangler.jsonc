@@ -1,0 +1,7 @@
+{
+  // Cloudflare Workers: publish this folder as a static site. There is no build step and no server code.
+  // .assetsignore lists what stays out of it.
+  "name": "journal",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "." }
+}
