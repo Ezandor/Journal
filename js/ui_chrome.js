@@ -1,14 +1,17 @@
 /**
- * ui_chrome.js: everything around the sheet. Page sidebar, toolbar, theme and
- * paper pickers, import/export flow, dialogs and toasts.
- * The template picker, block palette and mode toggle join in later phases.
+ * ui_chrome.js: everything around the sheet. Page sidebar, block palette, mode
+ * toggle, toolbar, theme and paper pickers, import/export flow, dialogs and toasts.
+ * The template picker joins in Phase 4.
  */
 import {
   UNTITLED, on, getDoc, getPage, getActivePage, getActivePageId, undo, redo,
   openPage, addPage, renamePage, duplicatePage, movePage, deletePage,
-  setPaperStyle, setTheme, setJournalTitle, replaceJournal,
+  setPaperStyle, setTheme, setJournalTitle, replaceJournal, getMode, setMode,
 } from './state.js';
 import { exportJournal, readJournalFile } from './storage.js';
+import { BLOCKS } from './block_registry.js';
+import { addBlock, startPaletteDrag } from './page_engine.js';
+import { el, icon, placePopover, trackDrag } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
 const narrowScreen = window.matchMedia('(max-width: 860px)');
@@ -18,10 +21,15 @@ export function mountChrome() {
   mountToolbar();
   mountPageList();
   mountPageMenu();
+  mountModes();
+  mountPalette();
   mountDrawer();
   mountImport();
 
   on('change', renderChrome);
+  on('change', ({ reason }) => {
+    if (reason === 'delete-block') showToast('Deleted the block', { actionLabel: 'Undo', onAction: undoThisStep() });
+  });
   on('active', renderChrome);
   on('history', renderHistory);
   renderChrome();
@@ -97,6 +105,7 @@ function renderChrome() {
 
   const page = getActivePage();
   $('page-title').hidden = !page;
+  $('mode-toggle').hidden = !page;
   $('paper-picker').hidden = !page;
   if (page) {
     setValue($('page-title'), page.title);
@@ -139,6 +148,7 @@ function mountActions() {
     redo,
     export: runExport,
     import: () => $('import-file').click(),
+    'show-blocks': showBlocks,
   };
   document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
@@ -149,10 +159,10 @@ function mountActions() {
 function mountToolbar() {
   $('page-title').addEventListener('input', (event) => {
     const id = getActivePageId();
-    renamePage(id, event.target.value, { coalesce: `title:${id}`, live: true });
+    renamePage(id, event.target.value, { coalesce: `title:${id}` });
   });
   $('journal-title').addEventListener('input', (event) => {
-    setJournalTitle(event.target.value, { coalesce: 'journal-title', live: true });
+    setJournalTitle(event.target.value, { coalesce: 'journal-title' });
   });
   for (const id of ['page-title', 'journal-title']) {
     $(id).addEventListener('keydown', (event) => {
@@ -251,16 +261,16 @@ function createRenameField(page) {
 function removePage(id) {
   const name = getPage(id).title || UNTITLED;
   deletePage(id);
-  showToast(`Deleted “${name}”`, { actionLabel: 'Undo', onAction: undoDelete(id) });
+  showToast(`Deleted “${name}”`, { actionLabel: 'Undo', onAction: undoThisStep() });
   if (getActivePageId()) focusItem(getActivePageId());
 }
 
-/** The toast stays up while other edits happen, so step back only if this page is still gone. */
-function undoDelete(id) {
-  const docAfterDelete = getDoc();
+/** For a toast's Undo button: it must only ever undo the step the toast is about. */
+function undoThisStep() {
+  const docAfterStep = getDoc();
   return () => {
-    if (getDoc() === docAfterDelete) undo();
-    else if (!getPage(id)) showToast('You have made other changes since. Use Undo in the toolbar to step back.');
+    if (getDoc() === docAfterStep) undo();
+    else showToast('You have made other changes since. Use Undo in the toolbar to step back.');
   };
 }
 
@@ -291,9 +301,6 @@ function mountPageList() {
 
 /* ---------- Drag to reorder ---------- */
 
-const DRAG_THRESHOLD = 5;
-const EDGE_ZONE = 36;
-
 /**
  * Mouse and pen drag from anywhere on the row. Touch drags from the grip only,
  * so a swipe over the list still scrolls it.
@@ -304,76 +311,40 @@ function mountReorder(list) {
     if (!item || event.button !== 0 || renamingId) return;
     if (event.target.closest('.page-menu-btn')) return;
     if (event.pointerType === 'touch' && !event.target.closest('.page-grip')) return;
-    trackDrag(list, item, event);
+    dragPage(list, item, event);
   });
 }
 
-function trackDrag(list, item, startEvent) {
+function dragPage(list, item, event) {
   const { id } = item.dataset;
-  const startY = startEvent.clientY;
-  const startScroll = list.scrollTop;
-  const line = document.createElement('li');
-  line.className = 'drop-line';
-  line.setAttribute('aria-hidden', 'true');
+  const startY = event.clientY + list.scrollTop;
+  const line = el('li', { class: 'drop-line', 'aria-hidden': 'true' });
+  const rows = [...list.querySelectorAll('.page-item')];
+  let slot = 0; // insertion point among the current rows
 
-  let dragging = false;
-  let pointerY = startY;
-  let slot = null; // insertion point among the current rows
-  let frameId = 0;
-
-  const rows = () => [...list.querySelectorAll('.page-item')];
-
-  const update = () => {
-    const bounds = list.getBoundingClientRect();
-    if (pointerY < bounds.top + EDGE_ZONE) list.scrollTop -= 8;
-    if (pointerY > bounds.bottom - EDGE_ZONE) list.scrollTop += 8;
-
-    item.style.transform = `translateY(${pointerY - startY + list.scrollTop - startScroll}px)`;
-    // offsetTop ignores the transform, so the dragged row keeps its original slot.
-    const y = pointerY - bounds.top + list.scrollTop;
-    const all = rows();
-    slot = all.filter((row) => row.offsetTop + row.offsetHeight / 2 < y).length;
-    const last = all.at(-1);
-    line.style.top = `${slot < all.length ? all[slot].offsetTop : last.offsetTop + last.offsetHeight}px`;
-    frameId = requestAnimationFrame(update);
-  };
-
-  const move = (event) => {
-    if (event.pointerId !== startEvent.pointerId) return;
-    pointerY = event.clientY;
-    if (dragging || Math.abs(pointerY - startY) < DRAG_THRESHOLD) return;
-    dragging = true;
-    list.classList.add('is-reordering');
-    item.classList.add('is-dragging');
-    list.append(line);
-    update();
-  };
-
-  const end = (commitMove) => {
-    controller.abort();
-    if (!dragging) return;
-    cancelAnimationFrame(frameId);
-    // The click that follows a drag must not open the page.
-    window.addEventListener('click', swallow, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
-    list.classList.remove('is-reordering');
-    renderPageList({ force: true });
-    if (!commitMove) return;
-    const from = getDoc().pages.findIndex((page) => page.id === id);
-    movePage(id, slot > from ? slot - 1 : slot);
-  };
-
-  const controller = new AbortController();
-  const options = { signal: controller.signal };
-  window.addEventListener('pointermove', move, options);
-  window.addEventListener('pointerup', (event) => { if (event.pointerId === startEvent.pointerId) end(true); }, options);
-  window.addEventListener('pointercancel', () => end(false), options);
-  window.addEventListener('keydown', (event) => { if (event.key === 'Escape') end(false); }, options);
-}
-
-function swallow(event) {
-  event.preventDefault();
-  event.stopPropagation();
+  trackDrag(event, {
+    scroller: list,
+    onStart() {
+      list.classList.add('is-reordering');
+      item.classList.add('is-dragging');
+      list.append(line);
+    },
+    onFrame({ y }) {
+      item.style.transform = `translateY(${y + list.scrollTop - startY}px)`;
+      // offsetTop ignores the transform, so the dragged row keeps its original slot.
+      const listY = y - list.getBoundingClientRect().top + list.scrollTop;
+      slot = rows.filter((row) => row.offsetTop + row.offsetHeight / 2 < listY).length;
+      const last = rows.at(-1);
+      line.style.top = `${slot < rows.length ? rows[slot].offsetTop : last.offsetTop + last.offsetHeight}px`;
+    },
+    onEnd(dropped) {
+      list.classList.remove('is-reordering');
+      renderPageList({ force: true });
+      if (!dropped) return;
+      const from = rows.indexOf(item);
+      movePage(id, slot > from ? slot - 1 : slot);
+    },
+  });
 }
 
 /* ---------- Page menu ---------- */
@@ -388,12 +359,7 @@ function showPageMenu(id, anchor) {
   menu.querySelector('[data-command="down"]').disabled = pages.at(-1).id === id;
 
   menu.showPopover();
-  const rect = anchor.getBoundingClientRect();
-  const left = Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8);
-  const below = rect.bottom + 4;
-  const fits = below + menu.offsetHeight < window.innerHeight - 8;
-  menu.style.left = `${Math.max(8, left)}px`;
-  menu.style.top = `${fits ? below : Math.max(8, rect.top - menu.offsetHeight - 4)}px`;
+  placePopover(menu, anchor);
   menu.querySelector('button').focus();
 }
 
@@ -426,6 +392,66 @@ function mountPageMenu() {
 function shiftPage(id, step) {
   movePage(id, getDoc().pages.findIndex((page) => page.id === id) + step);
   focusItem(id, '.page-menu-btn');
+}
+
+/* ---------- Modes and block palette ---------- */
+
+function mountModes() {
+  $('mode-toggle').addEventListener('change', (event) => setMode(event.target.value));
+  $('tab-pages').addEventListener('click', () => showPanel('pages'));
+  $('tab-blocks').addEventListener('click', () => showPanel('blocks'));
+  $('sidebar').querySelector('.sidebar-tabs').addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const other = event.target.id === 'tab-pages' ? 'blocks' : 'pages';
+    showPanel(other);
+    $(`tab-${other}`).focus();
+  });
+  on('mode', renderMode);
+  renderMode();
+}
+
+/** The palette only makes sense while the layout can change, so it follows the mode. */
+function renderMode() {
+  const mode = getMode();
+  checkRadio('mode-toggle', mode);
+  $('sidebar').querySelector('.sidebar-tabs').hidden = mode !== 'layout';
+  showPanel(mode === 'layout' ? 'blocks' : 'pages');
+}
+
+function showPanel(name) {
+  for (const panel of ['pages', 'blocks']) {
+    $(`panel-${panel}`).hidden = panel !== name;
+    $(`tab-${panel}`).setAttribute('aria-selected', String(panel === name));
+    $(`tab-${panel}`).tabIndex = panel === name ? 0 : -1;
+  }
+}
+
+function showBlocks() {
+  setMode('layout');
+  showPanel('blocks');
+  if (narrowScreen.matches) setDrawer(true);
+  $('palette').querySelector('button').focus();
+}
+
+function mountPalette() {
+  const palette = $('palette');
+  palette.append(...Object.entries(BLOCKS).map(([type, { label, hint, icon: name }]) => el('button', {
+    type: 'button',
+    class: 'palette-item',
+    'data-type': type,
+    onclick: () => {
+      if (!getActivePage()) addPage();
+      addBlock(type);
+      closeDrawer();
+    },
+  }, icon(name), el('span', {}, el('span', { class: 'palette-label' }, label), el('span', { class: 'palette-hint' }, hint)))));
+
+  palette.addEventListener('pointerdown', (event) => {
+    const item = event.target.closest('.palette-item');
+    // On touch a swipe scrolls the palette, and on narrow screens it covers the page.
+    if (!item || event.button !== 0 || event.pointerType === 'touch' || narrowScreen.matches) return;
+    startPaletteDrag(event, item.dataset.type);
+  });
 }
 
 /* ---------- Sidebar drawer (narrow screens) ---------- */

@@ -8,9 +8,10 @@
  * "nothing changed here" test for storage.js.
  *
  * Events:
- *   change   { reason, pageId, live }  the document changed
- *   active   { pageId }                a different page was opened
- *   history  { canUndo, canRedo }      undo/redo availability may have changed
+ *   change   { reason, pageId, liveBlockId }  the document changed
+ *   active   { pageId }                       a different page was opened
+ *   mode     { mode }                         Write or Layout was chosen
+ *   history  { canUndo, canRedo }             undo/redo availability may have changed
  */
 
 export const SCHEMA_VERSION = 1;
@@ -20,6 +21,7 @@ export const COALESCE_MS = 1000;
 export const THEMES = ['lavender', 'blush', 'beige', 'slate'];
 export const PAPER_STYLES = ['blank', 'lined', 'dotted', 'grid'];
 export const COL_SPANS = [4, 6, 8, 12];
+export const MODES = ['write', 'layout'];
 export const UNTITLED = 'Untitled page';
 
 /* ---------- Factories and helpers ---------- */
@@ -90,6 +92,7 @@ function emit(event, detail) {
 
 let doc = createJournal();
 let activePageId = doc.pages[0].id;
+let mode = 'write'; // view state: not saved and not undoable
 let undoStack = []; // steps: { before: { doc, pageId }, after: { doc, pageId } }
 let redoStack = [];
 let lastCoalesce = { key: null, at: 0 };
@@ -98,6 +101,7 @@ export const getDoc = () => doc;
 export const getActivePageId = () => activePageId;
 export const getPage = (id) => doc.pages.find((page) => page.id === id) ?? null;
 export const getActivePage = () => getPage(activePageId);
+export const getMode = () => mode;
 export const canUndo = () => undoStack.length > 0;
 export const canRedo = () => redoStack.length > 0;
 
@@ -117,7 +121,7 @@ export function initStore(nextDoc, pageId = null) {
   undoStack = [];
   redoStack = [];
   lastCoalesce = { key: null, at: 0 };
-  emit('change', { reason: 'init', pageId: null, live: false });
+  emit('change', { reason: 'init', pageId: null, liveBlockId: null });
   emit('active', { pageId: activePageId });
   emitHistory();
 }
@@ -129,11 +133,11 @@ export function initStore(nextDoc, pageId = null) {
  *   openPage  page to open as part of this step
  *   coalesce  steps with the same key less than COALESCE_MS apart merge, so a
  *             burst of typing or a drag is a single undo
- *   live      true when the DOM already shows the change (typing in a field),
- *             so renderers must not rebuild and steal focus
+ *   liveBlockId  the block whose DOM already shows this change because the user
+ *             is typing in it, so the page engine must not rebuild it
  */
 export function commit(nextDoc, options = {}) {
-  const { reason = 'edit', pageId = null, openPage, coalesce = null, live = false } = options;
+  const { reason = 'edit', pageId = null, openPage, coalesce = null, liveBlockId = null } = options;
   const now = Date.now();
   const merge =
     coalesce !== null &&
@@ -156,7 +160,7 @@ export function commit(nextDoc, options = {}) {
   redoStack = [];
   lastCoalesce = { key: coalesce, at: now };
 
-  emit('change', { reason, pageId, live });
+  emit('change', { reason, pageId, liveBlockId });
   if (activePageId !== previousActive) emit('active', { pageId: activePageId });
   emitHistory();
 }
@@ -170,7 +174,7 @@ function travel(from, to, side) {
   doc = stamped(step[side].doc);
   activePageId = existingPageId(step[side].pageId);
   lastCoalesce = { key: null, at: 0 };
-  emit('change', { reason: 'history', pageId: null, live: false });
+  emit('change', { reason: 'history', pageId: null, liveBlockId: null });
   if (activePageId !== previousActive) emit('active', { pageId: activePageId });
   emitHistory();
   return true;
@@ -186,17 +190,17 @@ export function openPage(id) {
   emit('active', { pageId: id });
 }
 
-/**
- * General page edit: `mutate` receives a private copy of the page and may
- * change it in place. Only that page is copied.
- */
-export function updatePage(id, mutate, options = {}) {
-  const page = getPage(id);
-  if (!page) return;
-  const draft = clone(page);
-  mutate(draft);
+export function setMode(next) {
+  if (!MODES.includes(next) || next === mode) return;
+  mode = next;
+  emit('mode', { mode });
+}
+
+/** Replace some fields of a page. Its untouched blocks keep their identity, so they are not redrawn. */
+export function patchPage(id, patch, options = {}) {
+  if (!getPage(id)) return;
   commit(
-    { ...doc, pages: doc.pages.map((p) => (p.id === id ? draft : p)) },
+    { ...doc, pages: doc.pages.map((page) => (page.id === id ? { ...page, ...patch } : page)) },
     { reason: 'page', pageId: id, ...options },
   );
 }
@@ -211,12 +215,12 @@ export function addPage(overrides) {
 
 export function renamePage(id, title, options = {}) {
   if (!getPage(id) || getPage(id).title === title) return;
-  updatePage(id, (page) => { page.title = title; }, { reason: 'rename-page', ...options });
+  patchPage(id, { title }, { reason: 'rename-page', ...options });
 }
 
 export function setPaperStyle(id, paperStyle) {
   if (!PAPER_STYLES.includes(paperStyle) || getPage(id)?.paperStyle === paperStyle) return;
-  updatePage(id, (page) => { page.paperStyle = paperStyle; }, { reason: 'paper-style' });
+  patchPage(id, { paperStyle }, { reason: 'paper-style' });
 }
 
 export function duplicatePage(id) {
@@ -244,6 +248,46 @@ export function deletePage(id) {
   const pages = doc.pages.toSpliced(index, 1);
   const next = id === activePageId ? (pages[index] ?? pages[index - 1])?.id : activePageId;
   commit({ ...doc, pages }, { reason: 'delete-page', openPage: next });
+}
+
+/* ---------- Block actions ---------- */
+
+/** `mutate` receives a private copy of the block and changes it in place. */
+export function updateBlock(pageId, blockId, mutate, options = {}) {
+  const page = getPage(pageId);
+  if (!page?.blocks.some((block) => block.id === blockId)) return;
+  const blocks = page.blocks.map((block) => {
+    if (block.id !== blockId) return block;
+    const draft = clone(block);
+    mutate(draft);
+    return draft;
+  });
+  patchPage(pageId, { blocks }, { reason: 'block', ...options });
+}
+
+export function insertBlock(pageId, block, index = Infinity) {
+  const page = getPage(pageId);
+  if (page) patchPage(pageId, { blocks: page.blocks.toSpliced(index, 0, block) }, { reason: 'add-block' });
+}
+
+/** Move a block so that it ends up at `toIndex` in the resulting list. */
+export function moveBlock(pageId, blockId, toIndex) {
+  const { blocks } = getPage(pageId);
+  const from = blocks.findIndex((block) => block.id === blockId);
+  const to = Math.max(0, Math.min(blocks.length - 1, toIndex));
+  if (from < 0 || from === to) return;
+  patchPage(pageId, { blocks: blocks.toSpliced(from, 1).toSpliced(to, 0, blocks[from]) }, { reason: 'move-block' });
+}
+
+export function duplicateBlock(pageId, blockId) {
+  const { blocks } = getPage(pageId);
+  const index = blocks.findIndex((block) => block.id === blockId);
+  if (index >= 0) insertBlock(pageId, { ...clone(blocks[index]), id: newId('blk') }, index + 1);
+}
+
+export function deleteBlock(pageId, blockId) {
+  const blocks = getPage(pageId).blocks.filter((block) => block.id !== blockId);
+  patchPage(pageId, { blocks }, { reason: 'delete-block' });
 }
 
 /* ---------- Journal actions ---------- */
