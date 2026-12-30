@@ -21,7 +21,7 @@ The site is published as a Cloudflare Worker that only serves files. `wrangler.j
 | Production branch | `Main` |
 | Build command | *(empty)* |
 | Deploy command | `npx wrangler deploy` |
-| Deploy command for other branches | `npx wrangler versions upload` |
+| Deploy command for other branches | `npx wrangler preview` |
 
 Work happens on `Working`. Merging it into `Main` publishes it.
 

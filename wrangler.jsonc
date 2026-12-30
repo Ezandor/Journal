@@ -3,5 +3,7 @@
   // .assetsignore lists what stays out of it.
   "name": "journal",
   "compatibility_date": "2026-12-17",
-  "assets": { "directory": "." }
+  "assets": { "directory": "." },
+  // Lets `wrangler preview` publish a test version of other branches. It needs no settings of its own.
+  "previews": {}
 }
