@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Journal</title>
+  <meta name="description" content="A private journal that lives in your browser and saves to a single file.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='3' width='22' height='26' rx='3' fill='%2366509a'/%3E%3Cpath d='M10 3v26' stroke='%23ece8f5' stroke-width='2'/%3E%3Cpath d='M20 3v10l-2.5-2.5L15 13V3z' fill='%23ece8f5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/blocks.css">
+  <link rel="stylesheet" href="./css/stickers.css">
+  <link rel="stylesheet" href="./css/print.css" media="print">
+  <script type="module" src="./js/main.js"></script>
+</head>
+<body>
+  <!-- Icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path stroke-width="2.6" d="M6 12h.01M12 12h.01M18 12h.01"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><path stroke-width="2.4" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 20h14"/></symbol>
+  </svg>
+
+  <div class="boot" id="boot">
+    <p>The journal could not start. If you opened this file directly, serve the folder instead,
+      for example with <code>python3 -m http.server</code>, and open the address it prints.</p>
+  </div>
+
+  <div class="app" id="app" hidden>
+    <aside class="sidebar" id="sidebar" aria-label="Journal">
+      <input class="journal-title" id="journal-title" type="text" aria-label="Journal title" placeholder="My Journal" autocomplete="off" maxlength="120">
+      <ul class="page-list" id="page-list" aria-label="Pages"></ul>
+      <button class="btn btn-primary sidebar-new" type="button" data-action="new-page">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New page
+      </button>
+      <div class="sidebar-foot">
+        <fieldset class="picker" id="theme-picker">
+          <legend class="sr-only">Theme</legend>
+          <span class="picker-label" aria-hidden="true">Theme</span>
+          <label class="swatch" title="Lavender"><input type="radio" name="theme" value="lavender" aria-label="Lavender"><span class="swatch-face swatch-theme" data-theme="lavender"></span></label>
+          <label class="swatch" title="Blush"><input type="radio" name="theme" value="blush" aria-label="Blush"><span class="swatch-face swatch-theme" data-theme="blush"></span></label>
+          <label class="swatch" title="Warm beige"><input type="radio" name="theme" value="beige" aria-label="Warm beige"><span class="swatch-face swatch-theme" data-theme="beige"></span></label>
+          <label class="swatch" title="Dark slate"><input type="radio" name="theme" value="slate" aria-label="Dark slate"><span class="swatch-face swatch-theme" data-theme="slate"></span></label>
+        </fieldset>
+        <div class="file-actions">
+          <button class="btn" type="button" data-action="export" title="Download the whole journal as one .json file">
+            <svg class="icon" aria-hidden="true"><use href="#i-export"/></svg>Export
+          </button>
+          <button class="btn" type="button" data-action="import" title="Open a journal .json file">
+            <svg class="icon" aria-hidden="true"><use href="#i-import"/></svg>Import
+          </button>
+        </div>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <div class="main">
+      <header class="toolbar">
+        <button class="icon-btn only-narrow" type="button" id="sidebar-toggle" aria-label="Pages" aria-controls="sidebar" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-action="undo" id="undo-btn" aria-label="Undo" title="Undo" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-action="redo" id="redo-btn" aria-label="Redo" title="Redo" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg>
+        </button>
+        <input class="toolbar-title" id="page-title" type="text" aria-label="Page title" placeholder="Untitled page" autocomplete="off" maxlength="200">
+        <span class="save-status" id="save-status"></span>
+        <fieldset class="picker" id="paper-picker">
+          <legend class="sr-only">Paper</legend>
+          <span class="picker-label" aria-hidden="true">Paper</span>
+          <label class="swatch" title="Blank"><input type="radio" name="paper" value="blank" aria-label="Blank"><span class="swatch-face swatch-paper" data-paper="blank"></span></label>
+          <label class="swatch" title="Lined"><input type="radio" name="paper" value="lined" aria-label="Lined"><span class="swatch-face swatch-paper" data-paper="lined"></span></label>
+          <label class="swatch" title="Dotted"><input type="radio" name="paper" value="dotted" aria-label="Dotted"><span class="swatch-face swatch-paper" data-paper="dotted"></span></label>
+          <label class="swatch" title="Grid"><input type="radio" name="paper" value="grid" aria-label="Grid"><span class="swatch-face swatch-paper" data-paper="grid"></span></label>
+        </fieldset>
+      </header>
+
+      <main class="desk" id="desk">
+        <div class="sheet-frame" id="sheet-frame">
+          <article class="sheet" id="sheet">
+            <div class="block-layer" id="block-layer"></div>
+            <div class="sticker-layer" id="sticker-layer"></div>
+          </article>
+        </div>
+        <div class="empty-state" id="empty-state" hidden>
+          <h2>No pages yet</h2>
+          <p>Add a page to start writing, or import a journal you exported earlier.</p>
+          <button class="btn btn-primary" type="button" data-action="new-page">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New page
+          </button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="menu" id="page-menu" popover role="menu" aria-label="Page actions">
+    <button type="button" role="menuitem" data-command="rename">Rename</button>
+    <button type="button" role="menuitem" data-command="duplicate">Duplicate</button>
+    <button type="button" role="menuitem" data-command="up">Move up</button>
+    <button type="button" role="menuitem" data-command="down">Move down</button>
+    <button type="button" role="menuitem" data-command="delete" class="is-danger">Delete</button>
+  </div>
+
+  <dialog class="dialog" id="dialog" aria-labelledby="dialog-title">
+    <form method="dialog">
+      <h2 id="dialog-title"></h2>
+      <div class="dialog-body" id="dialog-body"></div>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" id="dialog-cancel">Cancel</button>
+        <button class="btn btn-primary" value="ok" id="dialog-ok"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div role="status" id="toast-region">
+    <div class="toast" id="toast" hidden><span id="toast-text"></span><button type="button" id="toast-action"></button></div>
+  </div>
+
+  <template id="page-item-template">
+    <li class="page-item">
+      <span class="page-grip" aria-hidden="true"><svg class="icon"><use href="#i-grip"/></svg></span>
+      <button class="page-open" type="button">
+        <span class="page-thumb"></span>
+        <span class="page-text"><span class="page-name"></span><span class="page-category"></span></span>
+      </button>
+      <button class="icon-btn page-menu-btn" type="button" aria-haspopup="menu"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+    </li>
+  </template>
+</body>
+</html>

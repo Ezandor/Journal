@@ -1,0 +1,264 @@
+/**
+ * state.js: central store, event pub/sub and undo/redo.
+ *
+ * The journal document is treated as immutable. Every change builds a new
+ * document that shares its untouched parts with the previous one, so a history
+ * entry is just a reference: 30 undo steps do not mean 30 copies of every
+ * embedded image, and `prev.assets === next.assets` is a reliable
+ * "nothing changed here" test for storage.js.
+ *
+ * Events:
+ *   change   { reason, pageId, live }  the document changed
+ *   active   { pageId }                a different page was opened
+ *   history  { canUndo, canRedo }      undo/redo availability may have changed
+ */
+
+export const SCHEMA_VERSION = 1;
+export const HISTORY_LIMIT = 30;
+export const COALESCE_MS = 1000;
+
+export const THEMES = ['lavender', 'blush', 'beige', 'slate'];
+export const PAPER_STYLES = ['blank', 'lined', 'dotted', 'grid'];
+export const COL_SPANS = [4, 6, 8, 12];
+export const UNTITLED = 'Untitled page';
+
+/* ---------- Factories and helpers ---------- */
+
+/** Short random id. getRandomValues also works on plain-http LAN addresses, unlike randomUUID. */
+export function newId(prefix) {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return `${prefix}_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Deep copy for JSON-shaped data. Strings are shared, so large data URLs cost nothing. */
+export function clone(value) {
+  if (Array.isArray(value)) return value.map(clone);
+  if (value === null || typeof value !== 'object') return value;
+  const copy = {};
+  for (const key of Object.keys(value)) {
+    if (key !== '__proto__') copy[key] = clone(value[key]);
+  }
+  return copy;
+}
+
+export function createPage(overrides = {}) {
+  return {
+    id: newId('pg'),
+    title: '',
+    category: 'Notes',
+    paperStyle: 'dotted',
+    blocks: [],
+    stickers: [],
+    ...overrides,
+  };
+}
+
+export function createJournal() {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    meta: { title: 'My Journal', theme: 'lavender', updatedAt: new Date().toISOString() },
+    assets: {},
+    customTemplates: [],
+    pages: [createPage()],
+  };
+}
+
+/** Copy a page and give it, its blocks and its stickers fresh ids. */
+export function copyPage(page) {
+  const copy = clone(page);
+  copy.id = newId('pg');
+  for (const block of copy.blocks) block.id = newId('blk');
+  for (const sticker of copy.stickers) sticker.id = newId('stk');
+  return copy;
+}
+
+/* ---------- Pub/sub ---------- */
+
+const listeners = new Map();
+
+export function on(event, handler) {
+  if (!listeners.has(event)) listeners.set(event, new Set());
+  listeners.get(event).add(handler);
+  return () => listeners.get(event).delete(handler);
+}
+
+function emit(event, detail) {
+  for (const handler of [...(listeners.get(event) ?? [])]) handler(detail);
+}
+
+/* ---------- Store ---------- */
+
+let doc = createJournal();
+let activePageId = doc.pages[0].id;
+let undoStack = []; // steps: { before: { doc, pageId }, after: { doc, pageId } }
+let redoStack = [];
+let lastCoalesce = { key: null, at: 0 };
+
+export const getDoc = () => doc;
+export const getActivePageId = () => activePageId;
+export const getPage = (id) => doc.pages.find((page) => page.id === id) ?? null;
+export const getActivePage = () => getPage(activePageId);
+export const canUndo = () => undoStack.length > 0;
+export const canRedo = () => redoStack.length > 0;
+
+const stamped = (next) => ({
+  ...next,
+  meta: { ...next.meta, updatedAt: new Date().toISOString() },
+});
+
+const existingPageId = (id) => (getPage(id) ? id : doc.pages[0]?.id ?? null);
+
+const emitHistory = () => emit('history', { canUndo: canUndo(), canRedo: canRedo() });
+
+/** Load a document without recording history (startup, or a sync from another tab). */
+export function initStore(nextDoc, pageId = null) {
+  doc = nextDoc;
+  activePageId = existingPageId(pageId);
+  undoStack = [];
+  redoStack = [];
+  lastCoalesce = { key: null, at: 0 };
+  emit('change', { reason: 'init', pageId: null, live: false });
+  emit('active', { pageId: activePageId });
+  emitHistory();
+}
+
+/**
+ * Replace the document and record one undo step.
+ *   reason    short name for the change, passed on to listeners
+ *   pageId    the page affected, if only one is
+ *   openPage  page to open as part of this step
+ *   coalesce  steps with the same key less than COALESCE_MS apart merge, so a
+ *             burst of typing or a drag is a single undo
+ *   live      true when the DOM already shows the change (typing in a field),
+ *             so renderers must not rebuild and steal focus
+ */
+export function commit(nextDoc, options = {}) {
+  const { reason = 'edit', pageId = null, openPage, coalesce = null, live = false } = options;
+  const now = Date.now();
+  const merge =
+    coalesce !== null &&
+    coalesce === lastCoalesce.key &&
+    now - lastCoalesce.at < COALESCE_MS &&
+    undoStack.length > 0;
+
+  const before = { doc, pageId: activePageId };
+  const previousActive = activePageId;
+  doc = stamped(nextDoc);
+  activePageId = existingPageId(openPage ?? activePageId);
+
+  const after = { doc, pageId: activePageId };
+  if (merge) {
+    undoStack.at(-1).after = after;
+  } else {
+    undoStack.push({ before, after });
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+  }
+  redoStack = [];
+  lastCoalesce = { key: coalesce, at: now };
+
+  emit('change', { reason, pageId, live });
+  if (activePageId !== previousActive) emit('active', { pageId: activePageId });
+  emitHistory();
+}
+
+/** Move one step between stacks and show the page that step happened on. */
+function travel(from, to, side) {
+  const step = from.pop();
+  if (!step) return false;
+  to.push(step);
+  const previousActive = activePageId;
+  doc = stamped(step[side].doc);
+  activePageId = existingPageId(step[side].pageId);
+  lastCoalesce = { key: null, at: 0 };
+  emit('change', { reason: 'history', pageId: null, live: false });
+  if (activePageId !== previousActive) emit('active', { pageId: activePageId });
+  emitHistory();
+  return true;
+}
+
+export const undo = () => travel(undoStack, redoStack, 'before');
+export const redo = () => travel(redoStack, undoStack, 'after');
+
+export function openPage(id) {
+  if (id === activePageId || !getPage(id)) return;
+  activePageId = id;
+  lastCoalesce = { key: null, at: 0 };
+  emit('active', { pageId: id });
+}
+
+/**
+ * General page edit: `mutate` receives a private copy of the page and may
+ * change it in place. Only that page is copied.
+ */
+export function updatePage(id, mutate, options = {}) {
+  const page = getPage(id);
+  if (!page) return;
+  const draft = clone(page);
+  mutate(draft);
+  commit(
+    { ...doc, pages: doc.pages.map((p) => (p.id === id ? draft : p)) },
+    { reason: 'page', pageId: id, ...options },
+  );
+}
+
+/* ---------- Page actions ---------- */
+
+export function addPage(overrides) {
+  const page = createPage(overrides);
+  commit({ ...doc, pages: [...doc.pages, page] }, { reason: 'add-page', openPage: page.id });
+  return page.id;
+}
+
+export function renamePage(id, title, options = {}) {
+  if (!getPage(id) || getPage(id).title === title) return;
+  updatePage(id, (page) => { page.title = title; }, { reason: 'rename-page', ...options });
+}
+
+export function setPaperStyle(id, paperStyle) {
+  if (!PAPER_STYLES.includes(paperStyle) || getPage(id)?.paperStyle === paperStyle) return;
+  updatePage(id, (page) => { page.paperStyle = paperStyle; }, { reason: 'paper-style' });
+}
+
+export function duplicatePage(id) {
+  const index = doc.pages.findIndex((page) => page.id === id);
+  if (index < 0) return null;
+  const copy = copyPage(doc.pages[index]);
+  copy.title = `${copy.title || UNTITLED} (copy)`;
+  commit({ ...doc, pages: doc.pages.toSpliced(index + 1, 0, copy) }, { reason: 'duplicate-page', openPage: copy.id });
+  return copy.id;
+}
+
+/** Move a page so that it ends up at `toIndex` in the resulting list. */
+export function movePage(id, toIndex) {
+  const from = doc.pages.findIndex((page) => page.id === id);
+  const to = Math.max(0, Math.min(doc.pages.length - 1, toIndex));
+  if (from < 0 || from === to) return;
+  const pages = doc.pages.toSpliced(from, 1);
+  pages.splice(to, 0, doc.pages[from]);
+  commit({ ...doc, pages }, { reason: 'move-page', pageId: id });
+}
+
+export function deletePage(id) {
+  const index = doc.pages.findIndex((page) => page.id === id);
+  if (index < 0) return;
+  const pages = doc.pages.toSpliced(index, 1);
+  const next = id === activePageId ? (pages[index] ?? pages[index - 1])?.id : activePageId;
+  commit({ ...doc, pages }, { reason: 'delete-page', openPage: next });
+}
+
+/* ---------- Journal actions ---------- */
+
+export function setTheme(theme) {
+  if (!THEMES.includes(theme) || doc.meta.theme === theme) return;
+  commit({ ...doc, meta: { ...doc.meta, theme } }, { reason: 'theme' });
+}
+
+export function setJournalTitle(title, options = {}) {
+  if (doc.meta.title === title) return;
+  commit({ ...doc, meta: { ...doc.meta, title } }, { reason: 'journal-title', ...options });
+}
+
+/** Swap in an imported journal. Recorded as a step, so a mistaken import can be undone. */
+export function replaceJournal(nextDoc) {
+  commit(nextDoc, { reason: 'import', openPage: nextDoc.pages[0]?.id });
+}

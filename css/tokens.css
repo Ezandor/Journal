@@ -1,0 +1,110 @@
+/* tokens.css: colour themes, typography and the shared page metrics. */
+
+:root {
+  /* The logical sheet. Sticker coordinates are stored in these pixels. */
+  --page-width: 816px;
+  --page-min-height: 1056px;
+  /* Paper rule. 816 and 1056 are both multiples of 24, so patterns end cleanly. */
+  --rule-step: 24px;
+  --rule-weight: 1px; /* page_engine.js thickens this when the sheet is scaled down */
+
+  --font-ui: "Avenir Next", Avenir, Seravek, "Segoe UI", "Noto Sans", system-ui, sans-serif;
+  --font-page: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "Book Antiqua", Georgia, serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.25rem;
+
+  --radius: 8px;
+  --radius-sm: 5px;
+}
+
+/*
+ * --desk      surface behind the paper      --ink      main text
+ * --chrome    sidebar and toolbar           --muted    secondary text
+ * --paper     the sheet itself              --line     borders
+ * --accent    actions and selection         --rule     printed lines and dots
+ */
+:root,
+[data-theme="lavender"] {
+  color-scheme: light;
+  --desk: #d3cce3;
+  --chrome: #ece8f5;
+  --paper: #fefdff;
+  --ink: #2f2842;
+  --muted: #645b7a;
+  --line: #cbc3de;
+  --accent: #66509a;
+  --accent-ink: #ffffff;
+  --rule: #cfc8e2;
+  --danger: #a8304a;
+  --shadow: 60 45 95;
+}
+
+[data-theme="blush"] {
+  color-scheme: light;
+  --desk: #eacdd2;
+  --chrome: #faebed;
+  --paper: #fffdfd;
+  --ink: #42262e;
+  --muted: #7c5a63;
+  --line: #e2bfc6;
+  --accent: #a83f58;
+  --accent-ink: #ffffff;
+  --rule: #ecccd2;
+  --danger: #a32222;
+  --shadow: 110 50 65;
+}
+
+[data-theme="beige"] {
+  color-scheme: light;
+  --desk: #d9ccb6;
+  --chrome: #f3ebdd;
+  --paper: #fffdf9;
+  --ink: #3a2f22;
+  --muted: #6f5f4a;
+  --line: #d5c6ab;
+  --accent: #825326;
+  --accent-ink: #ffffff;
+  --rule: #ddd0b9;
+  --danger: #a3341f;
+  --shadow: 85 65 35;
+}
+
+[data-theme="slate"] {
+  color-scheme: dark;
+  --desk: #161c24;
+  --chrome: #212a35;
+  --paper: #2b3541;
+  --ink: #e8edf3;
+  --muted: #a5b2c1;
+  --line: #41505f;
+  --accent: #92bbdf;
+  --accent-ink: #14202c;
+  --rule: #46566a;
+  --danger: #f09a9a;
+  --shadow: 0 0 0;
+}
+
+/* Paper styles, shared by the sheet, the picker swatches and the page list. */
+[data-paper] {
+  background-color: var(--paper);
+}
+
+[data-paper="lined"] {
+  background-image: linear-gradient(to top, var(--rule) var(--rule-weight), transparent var(--rule-weight));
+  background-size: 100% var(--rule-step);
+}
+
+[data-paper="dotted"] {
+  background-image: radial-gradient(circle at center, var(--rule) 1.4px, transparent 1.8px);
+  background-size: var(--rule-step) var(--rule-step);
+}
+
+[data-paper="grid"] {
+  background-image:
+    linear-gradient(to top, var(--rule) var(--rule-weight), transparent var(--rule-weight)),
+    linear-gradient(to left, var(--rule) var(--rule-weight), transparent var(--rule-weight));
+  background-size: var(--rule-step) var(--rule-step);
+}
