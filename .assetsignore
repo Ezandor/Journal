@@ -1,0 +1,6 @@
+# Files Cloudflare must not publish with the site.
+.git
+.gitignore
+.wrangler
+node_modules
+README.md
